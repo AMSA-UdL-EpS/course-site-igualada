@@ -75,6 +75,18 @@ website:
             - section: Pralabs
               contents:
                 - modules/unit-03-storage/pralabs/02-lvm.qmd
+
+        - section: "Unitat 4: Autenticació i Autorització"
+          contents: 
+            - section: Teoria
+              contents:
+                - modules/unit-04/theory/01-auth.qmd
+                - modules/unit-04/theory/02-auth.qmd
+            - section: "Activitats"
+
+            - section: Pralabs
+
+
     - section: "Exàmens"
       contents:
         - section: "Competencials"

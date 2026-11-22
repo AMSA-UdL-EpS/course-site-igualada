@@ -1,0 +1,255 @@
+---
+title: "Autenticació i autorització (II)"
+subtitle: "Permisos, ACL, sudo i capabilities"
+author: "Jordi Mateo Fornés"
+
+format:
+  revealjs:
+    theme: [simple, ../../../_extensions/udl-course/styles/revealjs.scss, ../../../styles/slides.scss]
+    filters: [ ../../../_extensions/udl-course/components.lua]
+    transition: fade
+    slide-number: true
+    incremental: true
+    chalkboard: false
+    slide-level: 2
+    width: 1600
+    height: 900
+    margin: 0.08
+    center: false
+    footer: 'Administració i Manteniment de Sistemes i Aplicacions (AMSA) &nbsp; <a href="/index.html" class="home-link" aria-label="Inici"><svg class="home-icon" viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 52 C27 43 39 31 60 12 C78 30 93 42 108 51" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 48 C25 64 25 76 24 87 C35 84 45 85 53 87 M95 48 C95 64 95 76 97 87 C87 84 77 85 68 87" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 87V70 C51 64 55 60 60 60 C65 60 69 64 69 70V87Z" fill="currentColor"/><path d="M82 29V17 C82 14 84 13 87 13H94 C96 13 97 15 96 17 C94 20 93 24 94 32Z" fill="currentColor"/></svg></a>'
+editor: visual
+---
+
+## Objectius de la sessió
+
+::: {.objectius title="En acabar la sessió, has de ser capaç de"}
+-   Predir si un procés pot accedir a un fitxer o directori a partir dels permisos, el propietari i els grups.
+-   Calcular l'efecte de la **umask** (com a màscara de bits, no com a resta).
+-   Fer servir **setuid**, **setgid** i el ***sticky bit***, i auditar-los.
+-   Configurar **ACL** i entendre el paper de la **màscara**.
+-   Escriure regles de `sudo` segures, i substituir setuid per ***capabilities***.
+:::
+
+# El model clàssic
+
+## Com decideix el nucli
+
+```text
+-rw-r----- 1 joan developers 4096 dades.txt
+```
+
+El nucli tria **una sola** categoria, en aquest ordre, i **només mira aquella**:
+
+1.  UID efectiu = propietari → bits d'**owner**.
+2.  Si no, algun dels grups del procés = grup del fitxer → bits de **group**.
+3.  Si no → bits d'**other**.
+
+-   Conseqüència sorprenent: si `chmod 077 f` i ets el propietari, **no** hi pots accedir, encara que *others* sí.
+-   root (més exactament, `CAP_DAC_OVERRIDE`) se salta les comprovacions de lectura i escriptura.
+
+
+## Permisos en directoris
+
+Un directori és una llista de noms. Els bits signifiquen una altra cosa:
+
+::: nonincremental
+| Bit | En un fitxer | En un directori |
+|:-:|:-------|:-----------|
+| `r` | Llegir el contingut | **Llistar** els noms (`ls`) |
+| `w` | Modificar el contingut | **Crear, esborrar i reanomenar** entrades (cal també `x`) |
+| `x` | Executar | **Travessar**: accedir a una entrada si en saps el nom |
+:::
+
+-   `chmod 711 dir`: ningú no pot fer `ls dir`, però qui sàpiga que hi ha `dir/secret` el pot llegir (si el fitxer ho permet).
+-   Esborrar un fitxer depèn del **directori**, no del fitxer: amb `w` al directori, pots esborrar fitxers que no són teus (si no hi ha *sticky bit*).
+
+:::{.fragment}
+```bash
+chmod -R u=rwX,g=rX,o= projecte/    # X: x només als directoris (i als fitxers que ja eren executables)
+```
+:::
+
+## umask: una màscara, no una resta
+
+-   Els programes creen fitxers amb un mode sol·licitat (normalment `666` per a fitxers, `777` per a directoris). El nucli **apaga** els bits que hi ha a la umask:
+
+:::{.fragment}
+$$\text{mode final} = \text{mode sol·licitat} \;\&\; \lnot\,\text{umask}$$
+
+::: nonincremental
+| umask | Fitxer (666) | Directori (777) |
+|:-:|:-:|:-:|
+| `022` | 644 | 755 |
+| `002` | 664 (grups col·laboratius) | 775 |
+| `077` | 600 | 700 |
+| `033` | **644** (no 633!) | 744 |
+:::
+:::
+
+-   La resta només funciona per casualitat quan cap bit de la umask cau en un bit que ja era 0.
+
+## Bits especials
+
+::: nonincremental
+| Bit | En un executable | En un directori | Exemple |
+|:--|:--|:--|:--|
+| **setuid** (`4000`, `s` a owner) | S'executa amb el **UID efectiu del propietari** | – | `/usr/bin/passwd` (root) |
+| **setgid** (`2000`, `s` a group) | S'executa amb el GID efectiu del grup | Els fitxers nous **hereten el grup** del directori | Carpetes compartides |
+| **sticky** (`1000`, `t` a other) | – | Només el propietari del fitxer (o del directori) el pot esborrar | `/tmp` (`drwxrwxrwt`) |
+:::
+
+:::{.fragment}
+```bash
+sudo install -d -g developers -m 2775 /srv/projecte    # setgid + grup + umask 002 = col·laboració
+find / -xdev -perm -4000 -type f 2>/dev/null           # auditar setuid: compareu amb una llista coneguda
+```
+:::
+
+## Error comú: setuid en scripts
+
+::: {.errorcomu title="Linux ignora el bit setuid als scripts"}
+```bash
+$ ls -l /usr/local/bin/qui.sh
+-rwsr-xr-x 1 root root 24 qui.sh
+$ qui.sh            # executat per prova1
+30034               # el UID efectiu NO és 0
+```
+El nucli no aplica setuid als fitxers amb `#!`: entre l'`execve()` i el moment en què l'intèrpret obre l'script, un atacant podria canviar-lo. Per donar privilegis a un script: una regla de `sudo`.
+:::
+
+-   I si funcionés, seria pitjor: un script setuid de root és una shell de root per a qui pugui manipular-ne l'entorn (`PATH`, `IFS`...).
+
+# ACL
+
+## Quan tres categories no són prou
+
+-   alice ha de llegir, bob ha d'escriure i charlie no ha de veure res. Amb propietari/grup/altres no es pot fer sense crear grups per a cada combinació.
+
+:::{.fragment}
+```bash
+setfacl -m u:alice:r,u:bob:rw,o::- dades.txt
+getfacl dades.txt
+ls -l dades.txt          # -rw-rw----+   ← el + indica que hi ha ACL
+setfacl -x u:alice dades.txt          # treure una entrada
+setfacl -b dades.txt                  # treure totes les ACL
+setfacl -d -m g:devops:rwX /srv/projecte   # ACL per defecte: l'hereten els fitxers nous
+```
+:::
+
+## La màscara
+
+-   Les entrades d'**usuaris amb nom**, de **grups amb nom** i del **grup propietari** queden limitades per la `mask`.
+-   Quan hi ha ACL, els bits de **grup** de `ls -l` mostren la **màscara**, i `chmod g-...` modifica la màscara:
+
+:::{.fragment}
+```bash
+$ setfacl -m u:prova1:rw dades.txt
+$ chmod g-w dades.txt          # sembla que només treu w al grup...
+$ getfacl dades.txt
+user::rw-
+user:prova1:rw-     #effective:r--     ← ...però prova1 també l'ha perdut
+group::r--
+mask::r--
+other::r--
+```
+:::
+
+## L'algorisme de comprovació d'una ACL
+
+1.  El procés és el **propietari** → entrada `user::`.
+2.  Si no, té una entrada **`user:nom:`** → aquesta entrada **∩ màscara**.
+3.  Si no, algun dels seus grups coincideix amb el **grup propietari** o amb un **`group:nom:`** → si alguna d'aquestes entrades (∩ màscara) concedeix el permís, es concedeix; si no, es denega.
+4.  Si no → entrada `other::`.
+
+-   Com en el model clàssic, es tria **una** categoria: si ets un usuari amb nom, `other` no es mira mai, encara que doni més permisos.
+
+# Privilegis controlats
+
+## `sudo`
+
+```text
+# /etc/sudoers.d/web   (sempre amb: visudo -f /etc/sudoers.d/web)
+User_Alias  WEBADMINS = joan, anna
+Cmnd_Alias  WEB = /usr/bin/systemctl restart nginx, /usr/bin/systemctl reload nginx
+WEBADMINS   ALL = (root) WEB
+Defaults    log_output
+```
+
+-   Sintaxi: `qui  on = (com_a_qui)  ordres`. `sudo -l` mostra què pot fer l'usuari actual.
+-   `visudo` comprova la sintaxi abans de desar: un error a `sudoers` pot deixar el sistema sense `sudo`.
+-   Registre: cada ordre va al *journal* (`journalctl _COMM=sudo`). Amb `log_output`, també la sortida (`sudoreplay -l`).
+
+## Error comú: comodins i programes que obren una shell
+
+::: {.errorcomu title="Una regla que sembla segura"}
+```text
+prova1 ALL = (root) NOPASSWD: /usr/bin/cat /var/log/*
+```
+```bash
+$ sudo cat /var/log/../../etc/shadow       # funciona: * també coincideix amb ../
+$ sudo cat /var/log/x /etc/gshadow         # funciona: * també coincideix amb espais
+```
+:::
+
+-   El mateix passa amb programes que poden executar ordres: `less` (`!sh`), `vi` (`:!sh`), `find -exec`, `tar --checkpoint-action`... Una regla de `sudo` per a qualsevol d'ells és una **shell de root**.
+-   Per editar fitxers protegits: `sudoedit` (edita una còpia com a usuari normal). Per a la resta: ordres concretes, sense comodins, o un script propi sense opcions.
+
+## *Capabilities*: privilegis a trossos
+
+-   Linux divideix els poders de root en unes 40 ***capabilities*** (`man 7 capabilities`). Un programa en pot tenir només les que necessita.
+
+::: {.fragment}
+| *Capability* | Permet |
+|:--|:--|
+| `CAP_NET_BIND_SERVICE` | Obrir ports < 1024 |
+| `CAP_NET_RAW` | *Sockets* en brut (`ping`, `tcpdump`) |
+| `CAP_DAC_OVERRIDE` | Saltar-se els permisos de lectura i escriptura |
+| `CAP_SYS_ADMIN` | Moltíssimes coses (muntar, espais de noms...): gairebé root |
+
+
+```bash
+sudo setcap cap_net_bind_service=+ep /usr/local/bin/servidor   # pot obrir el port 80 sense ser root
+getcap /usr/local/bin/servidor
+# Per a un servei de systemd, millor que setcap:
+#   [Service]  User=web  AmbientCapabilities=CAP_NET_BIND_SERVICE
+```
+:::
+
+## Exercici: pot o no pot?
+
+::: {.exercici title="Respon i justifica"}
+`ana` és als grups `ana` i `dev`. Amb aquests fitxers:
+
+```text
+drwxr-x--x  root dev   /srv/proj
+-rw----r--  joan dev   /srv/proj/a.txt
+-rw-rw----+ root dev   /srv/proj/b.txt     # ACL: user:ana:rw-, mask::r--
+drwxrwxrwt  root root  /srv/tmp
+-rw-r--r--  joan joan  /srv/tmp/c.txt
+```
+
+1.  `ana` pot fer `ls /srv/proj`? I `cat /srv/proj/a.txt`?
+2.  `ana` pot escriure a `b.txt`?
+3.  `ana` pot esborrar `/srv/tmp/c.txt`?
+:::
+
+:::: fragment
+::: {.solucio title="Solució"}
+1.  `ls`: **sí** (és del grup `dev`: `r-x`). `cat a.txt`: **no**. No és la propietària però és del grup `dev`, així que només compten els bits de grup (`---`). Que *other* tingui `r--` no l'ajuda: un usuari que no fos del grup sí que el podria llegir.
+2.  **No**: l'entrada `user:ana:rw-` queda limitada per la màscara `r--`.
+3.  **No**: `/srv/tmp` té *sticky bit* i `c.txt` és de `joan`.
+:::
+::::
+
+
+
+## Resum
+
+::: {.resum}
+-   El nucli tria **una** categoria (owner → group → other) i només mira aquella.
+-   Directoris: `r` llistar, `x` travessar, `w` crear/esborrar. Esborrar depèn del directori.
+-   umask = màscara (`& ~umask`), no resta.
+-   setuid no funciona en scripts. Auditeu els executables setuid.
+-   ACL: el `+` de `ls -l`; la **màscara** limita usuaris i grups amb nom; `chmod g` la modifica.
+-   `sudo`: ordres concretes, sense comodins ni programes que obrin una shell. *Capabilities* en lloc de setuid.
+:::

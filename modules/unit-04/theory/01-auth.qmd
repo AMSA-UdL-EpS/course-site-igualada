@@ -1,0 +1,296 @@
+---
+title: "Autenticació i autorització (I)"
+subtitle: "Autenticació: comptes, contrasenyes i PAM"
+author: "Jordi Mateo Fornés"
+
+format:
+  revealjs:
+    theme: [simple, ../../../_extensions/udl-course/styles/revealjs.scss, ../../../styles/slides.scss]
+    filters: [ ../../../_extensions/udl-course/components.lua]
+    transition: fade
+    slide-number: true
+    incremental: true
+    chalkboard: false
+    slide-level: 2
+    width: 1600
+    height: 900
+    margin: 0.08
+    center: false
+    footer: 'Administració i Manteniment de Sistemes i Aplicacions (AMSA) &nbsp; <a href="/index.html" class="home-link" aria-label="Inici"><svg class="home-icon" viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 52 C27 43 39 31 60 12 C78 30 93 42 108 51" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 48 C25 64 25 76 24 87 C35 84 45 85 53 87 M95 48 C95 64 95 76 97 87 C87 84 77 85 68 87" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 87V70 C51 64 55 60 60 60 C65 60 69 64 69 70V87Z" fill="currentColor"/><path d="M82 29V17 C82 14 84 13 87 13H94 C96 13 97 15 96 17 C94 20 93 24 94 32Z" fill="currentColor"/></svg></a>'
+editor: visual
+---
+
+
+## Objectius de la sessió
+
+::: {.objectius title="En acabar la sessió, has de ser capaç de"}
+-   Distingir **autenticació** (qui ets) d'**autorització** (què pots fer).
+-   Explicar les credencials d'un procés (**UID real, efectiu i desat**).
+-   Interpretar `/etc/passwd`, `/etc/shadow` i `/etc/group`, i saber d'on surten els usuaris (**NSS**).
+-   Explicar com es guarden les contrasenyes (**hash amb sal i cost**) i **desactivar** un compte de debò.
+-   Llegir una pila **PAM** i predir-ne el resultat, i saber com hi encaixa SSH.
+:::
+
+
+# Identitats
+
+## Autenticació i autorització
+
+::: nonincremental
+| | Autenticació | Autorització |
+|:--|:-------|:-------|
+| Pregunta | **Qui** ets? | **Què** pots fer? |
+| Quan | En iniciar sessió (una vegada) | A **cada** accés a un recurs |
+| A Linux | PAM: contrasenya, clau SSH, 2FA... (aquesta sessió) | El nucli: permisos, ACL, *capabilities* |
+| Resultat | Un procés amb un **UID** | Accés permès o denegat |
+:::
+
+-   Després d'autenticar-te, el sistema no recorda **com** ho has fet: només et queda un procés amb un UID. Tota l'autorització posterior es basa en aquest número.
+
+
+## Les credencials d'un procés
+
+El nucli guarda a cada procés una `struct cred` (simplificada):
+
+```c
+struct cred {
+    kuid_t uid, euid, suid, fsuid;   /* real, efectiu, desat, sistema de fitxers */
+    kgid_t gid, egid, sgid, fsgid;
+    struct group_info *group_info;   /* grups suplementaris */
+    kernel_cap_t cap_effective, cap_permitted, cap_inheritable, cap_bset, cap_ambient;
+    /* ... */
+};
+```
+
+-   **UID real**: qui ha llançat el procés. **UID efectiu**: el que es fa servir per comprovar permisos.
+-   **UID desat**: permet a un programa abandonar privilegis temporalment i recuperar-los.
+-   Normalment són iguals. Divergeixen amb els programes **setuid**: `passwd` té UID real = tu, UID efectiu = 0.
+
+:::{.fragment}
+
+```bash
+grep -E '^(Uid|Gid|Groups)' /proc/self/status     # real, efectiu, desat, fs
+```
+
+:::
+
+## Tipus de comptes
+
+::: nonincremental
+| UID | Compte | Política |
+|:--|:--|:--|
+| **0** | `root` | No fer-lo servir directament: `sudo` |
+| **1–999** (Debian: 100–999 dinàmics) | Sistema: serveis i dimonis (`www-data`, `sshd`, `postgres`) | Sense contrasenya i amb shell `/usr/sbin/nologin` |
+| **1000–59999** | Persones | Contrasenya o clau, caducitat, auditoria |
+| **65534** | `nobody` | El mínim; no ha de ser propietari de cap fitxer |
+:::
+
+-   Els límits es configuren a `/etc/login.defs` (`UID_MIN`, `SYS_UID_MAX`...) i, a Debian, també a `/etc/adduser.conf`.
+
+::: {.errorcomu .fragment title="Per què no fer servir root directament?"}
+Perquè el registre només diu **root** ha fet això: es **perd** qui ho ha fet. Amb `sudo`, cada ordre queda associada a la persona.
+:::
+
+# Les bases de dades de comptes
+
+## `/etc/passwd` i `/etc/group`
+
+```text
+# /etc/passwd   nom:x:UID:GID:comentari:directori:shell
+ana:x:1001:1001:Ana García:/home/ana:/bin/bash
+www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin
+
+# /etc/group    nom:x:GID:membres_secundaris
+developers:x:2001:ana,joan
+```
+
+-   La `x` vol dir la contrasenya és a `shadow`. Fa dècades que `passwd` no guarda hashos: l'ha de poder llegir tothom (`ls -l` necessita traduir UID a noms).
+-   Grup **primari**: el GID de `passwd` (un). Grups **secundaris**: on apareix l'usuari a `group` (molts).
+-   Els canvis de grups secundaris **no afecten els processos que ja s'executen**: cal tornar a iniciar sessió (o `newgrp`).
+
+
+## On es busquen els usuaris: NSS
+
+-   Els programes no llegeixen `/etc/passwd` directament: criden `getpwnam()`, i la biblioteca consulta les fonts de `/etc/nsswitch.conf`:
+
+:::{.fragment}
+```text
+passwd:  files systemd sss          # primer els fitxers locals, després systemd i SSSD (LDAP)
+group:   files systemd sss
+shadow:  files
+```
+
+```bash
+getent passwd ana           # consulta igual que ho faria qualsevol programa
+getent group developers
+```
+:::
+
+-   Amb LDAP, els usuaris **no són** a `/etc/passwd`, però `getent`, `ls -l` i `id` els troben igualment.
+
+::: {.examtip .fragment title="Fes servir getent, no grep"}
+`grep ana /etc/passwd` només mira els fitxers locals. `getent passwd ana` mira totes les fonts configurades.
+:::
+
+## `/etc/shadow`
+
+```text
+nom:hash:darrer_canvi:min:max:avís:inactiu:caducitat:reservat
+ana:$y$j9T$fVGSkvTM...:20414:0:99999:7:::
+```
+
+::: nonincremental
+| Camp | Significat | Ordre |
+|:--|:--|:--|
+| darrer canvi | Dies des de l'1/1/1970 | `chage -d` |
+| min / max | Dies mínims entre canvis / màxims abans de caducar la contrasenya | `chage -m` / `-M` |
+| avís | Dies d'avís abans que caduqui la contrasenya | `chage -W` |
+| inactiu | Dies, després de caducar la contrasenya, en què encara es pot canviar en entrar | `chage -I` |
+| caducitat | Data en què **el compte** deixa de funcionar | `chage -E` |
+:::
+
+-   Permisos a Debian: `-rw-r----- root shadow`. Només root i el grup `shadow` (programes com `unix_chkpwd`) el poden llegir.
+
+
+## Com es guarda una contrasenya
+
+-   **No** es xifra: es calcula un **hash** d'un sol sentit. Per comprovar-la, es torna a calcular i es compara.
+-   **Salt** aleatòria per usuari: dues contrasenyes iguals donen hashos diferents, i les taules precalculades no serveixen.
+-   **Cost**: l'algorisme és lent **a propòsit** (milers d'iteracions o molta memòria) per encarir els atacs de força bruta.
+
+:::{.fragment}
+::: nonincremental
+| Prefix | Algorisme | Estat |
+|:--|:--|:--|
+| `$1$` | MD5-crypt | Insegur: no el feu servir |
+| `$5$`, `$6$` | SHA-256-crypt, SHA-512-crypt (5000 iteracions per defecte) | Acceptable |
+| `$y$` | **yescrypt** (dur en memòria) | Per defecte a Debian 11+ i Ubuntu 22.04+ |
+:::
+:::
+
+## On es tria l'algorisme
+
+```bash
+grep ENCRYPT_METHOD /etc/login.defs               # ENCRYPT_METHOD SHA512
+grep pam_unix /etc/pam.d/common-password          # ... pam_unix.so obscure yescrypt
+echo 'prova:Secret123' | sudo chpasswd
+sudo grep prova /etc/shadow | cut -c1-20          # prova:$y$j9T$...
+```
+
+-   Hi ha **dos llocs**, i guanya el que faci servir el programa: `passwd` i `chpasswd` passen per **PAM** (`yescrypt`); `login.defs` només s'aplica als programes que no fan servir PAM.
+-   Canviar l'algorisme no canvia els hashos existents: s'apliquen la propera vegada que l'usuari canviï la contrasenya.
+
+
+## Desactivar un compte de debò
+
+::: nonincremental
+| Mètode | Què fa | Bloqueja la contrasenya | Bloqueja claus SSH |
+|:--|:--|:-:|:-:|
+| `passwd -l` / `usermod -L` | Posa `!` davant del hash | Sí | **No** |
+| `usermod -s /usr/sbin/nologin` | Canvia la shell | Sessions interactives | Ordres, però **no** túnels (`ssh -N -L`) |
+| `chage -E 0` | El **compte** ha caducat | Sí | **Sí** |
+:::
+
+-   La pàgina de manual de `passwd` ho diu: `-l` no desactiva el compte; l'usuari pot continuar entrant amb una clau SSH.
+-   Per a algú que marxa: `chage -E 0` + `nologin` + revisar `~/.ssh/authorized_keys`, `crontab -l -u` i els processos que tingui en marxa.
+
+# Què és PAM
+
+## Una biblioteca entre les aplicacions i els mètodes
+
+```{mermaid}
+flowchart LR
+    A1[sshd] --> L
+    A2[login] --> L
+    A3[sudo] --> L
+    A4[su, passwd, cron...] --> L
+    L[libpam] --> C1["/etc/pam.d/sshd"]
+    L --> C2["/etc/pam.d/sudo"]
+    C1 --> M["pam_unix · pam_faillock · pam_sss (LDAP) · pam_google_authenticator · pam_limits ..."]
+    C2 --> M
+```
+
+-   L'aplicació no sap com s'autentica ningú: crida `pam_authenticate()`, i PAM llegeix el fitxer **del servei** (`/etc/pam.d/<servei>`) i executa els mòduls.
+-   Canviar el mètode (contrasenya local, LDAP, 2FA) és canviar un fitxer de text, no recompilar `sshd`.
+-   PAM **no** diu quins usuaris existeixen: això ho fa NSS (diapositiva anterior). Per a LDAP calen tots dos.
+
+:::{.fragment}
+```bash
+ldd /usr/sbin/sshd | grep libpam        # sshd fa servir PAM
+```
+:::
+
+## Els quatre grups i quan es criden
+
+::: nonincremental
+| Grup | Funció de l'aplicació | Pregunta | Exemples de mòduls |
+|:--|:--|:--|:--|
+| `auth` | `pam_authenticate()` | Ets qui dius ser? | `pam_unix`, `pam_google_authenticator`, `pam_faillock` |
+| `account` | `pam_acct_mgmt()` | Tens permís **ara**? (compte caducat, hora, origen) | `pam_unix`, `pam_nologin`, `pam_access`, `pam_time` |
+| `password` | `pam_chauthtok()` | Canviar la contrasenya | `pam_pwquality`, `pam_unix` |
+| `session` | `pam_open_session()` | Preparar i tancar la sessió | `pam_limits`, `pam_systemd`, `pam_mkhomedir`, `pam_umask` |
+:::
+
+-   **No** és una seqüència fixa: l'aplicació crida el grup que necessita. `password` només s'executa quan es canvia la contrasenya.
+-   **SSH amb clau**: `sshd` comprova la clau ell mateix i **no** executa `auth`, però sí `account` i `session`. Per això `chage -E 0` (que comprova `account`) bloqueja les claus i `passwd -l` no.
+
+
+## Les paraules clau
+
+::: nonincremental
+| Control | Si el mòdul **té èxit** | Si el mòdul **falla** |
+|:--|:--|:--|
+| `required` | Continua | Continua, però **el resultat final serà fallada** |
+| `requisite` | Continua | **Retorna fallada immediatament** |
+| `sufficient` | **Retorna èxit immediatament**, si cap `required` anterior no ha fallat | S'ignora i continua |
+| `optional` | Només compta si és l'únic mòdul del tipus | Només compta si és l'únic |
+:::
+
+::: {.concepte .fragment  title="Per què required continua després de fallar?"}
+Perquè l'usuari **no sàpiga quin mòdul ha fallat**: es demana la contrasenya i el segon factor encara que el nom d'usuari no existeixi. `requisite` atura de seguida, i això pot revelar informació (per exemple, que l'usuari no existeix, perquè no es demana cap contrasenya).
+:::
+
+## La pila real de Debian
+
+```text
+# /etc/pam.d/common-auth (generat per pam-auth-update)
+auth  [success=1 default=ignore]  pam_unix.so nullok
+auth  requisite                   pam_deny.so
+auth  required                    pam_permit.so
+```
+
+-   La sintaxi `[valor=acció]` és la forma completa del control: `success=1` vol dir s**i té èxit, salta 1 línia**; `default=ignore`, *en qualsevol altre cas, no compta*.
+-   Contrasenya correcta → `success=1`: **salta** `pam_deny` → `pam_permit` → **èxit**.
+-   Contrasenya incorrecta → `ignore` → `pam_deny` (`requisite`) → **fallada immediata**.
+-   Per què tan complicat? Perquè `pam-auth-update` hi pot afegir mòduls (LDAP, 2FA) incrementant el salt (`success=2`...), i qualsevol camí que no salti acaba a `pam_deny`.
+-   `/etc/pam.d/sshd`, `sudo`, `login`... només fan `@include common-auth` (i `common-account`, `common-session`, `common-password`).
+
+
+## SSH i PAM
+
+```text
+# /etc/ssh/sshd_config.d/10-amsa.conf
+UsePAM yes
+PasswordAuthentication no
+KbdInteractiveAuthentication yes          # el diàleg que fa servir el segon factor
+AuthenticationMethods publickey,keyboard-interactive
+```
+
+-   `publickey`: la clau la comprova `sshd`. `keyboard-interactive`: executa la pila `auth` de `/etc/pam.d/sshd`, que demana el que demanin els mòduls (el codi TOTP).
+-   `ChallengeResponseAuthentication` és el nom antic (obsolet) de `KbdInteractiveAuthentication`.
+-   `nullok` a la pila de SSH permet entrar a comptes **sense contrasenya**: no el poseu a `sshd`.
+
+::: {.errorcomu .fragment title="Un segon factor que no s'exigeix"}
+Amb `auth [success=done new_authtok_reqd=done default=ignore] pam_google_authenticator.so` **després** de `@include common-auth`, un codi **incorrecte** s'ignora i, si la contrasenya era bona, s'entra igualment. La línia correcta és `auth required pam_google_authenticator.so`.
+:::
+
+
+## Resum
+
+::: {.resum }
+-   Autenticació = qui ets (una vegada); autorització = què pots fer (a cada accés, amb el UID **efectiu**).
+-   `passwd` (públic), `shadow` (640 root:shadow, 9 camps), `group`. **NSS** decideix d'on surten els usuaris: `getent`.
+-   Contrasenyes: hash + sal + cost. **yescrypt** per defecte; el tria PAM, no només `login.defs`.
+-   Desactivar: `chage -E 0`, no només `passwd -l` (les claus SSH no passen per `auth`, però sí per `account`).
+-   PAM: `required` amaga quin mòdul falla; `requisite` atura de seguida; `sufficient` acaba amb èxit. Debian: `common-*` amb el salt `success=1` sobre `pam_deny`.
+:::
