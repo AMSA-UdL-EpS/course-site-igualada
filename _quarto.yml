@@ -90,7 +90,12 @@ website:
               contents:
                 - modules/unit-04/pralabs/01-auth.qmd 
 
-
+        - section: "Unitat 5: Virtualització i Contenidors" 
+          contents:
+            - section: Teoria
+              contents:
+                - modules/unit-05/theory/01-virt.qmd
+                - modules/unit-05/theory/02-virt.qmd
 
     - section: "Exàmens"
       contents:

@@ -1,0 +1,336 @@
+---
+title: "Contenidors (I)"
+subtitle: "Un contenidor per dins"
+author: "Jordi Mateo Fornés"
+
+format:
+  revealjs:
+    theme: [simple, ../../../_extensions/udl-course/styles/revealjs.scss, ../../../styles/slides.scss]
+    filters: [ ../../../_extensions/udl-course/components.lua]
+    transition: fade
+    slide-number: true
+    incremental: true
+    chalkboard: false
+    slide-level: 2
+    width: 1600
+    height: 900
+    margin: 0.08
+    center: false
+    footer: 'Administració i Manteniment de Sistemes i Aplicacions (AMSA) &nbsp; <a href="/index.html" class="home-link" aria-label="Inici"><svg class="home-icon" viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 52 C27 43 39 31 60 12 C78 30 93 42 108 51" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 48 C25 64 25 76 24 87 C35 84 45 85 53 87 M95 48 C95 64 95 76 97 87 C87 84 77 85 68 87" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 87V70 C51 64 55 60 60 60 C65 60 69 64 69 70V87Z" fill="currentColor"/><path d="M82 29V17 C82 14 84 13 87 13H94 C96 13 97 15 96 17 C94 20 93 24 94 32Z" fill="currentColor"/></svg></a>'
+editor: visual
+---
+
+## Objectius de la sessió
+
+::: {.objectius title="En acabar la sessió, has de ser capaç de"}
+-   Explicar per què un contenidor és **un procés Linux** i no una màquina petita.
+-   Identificar què aporta cada peça: **espais de noms**, **cgroups v2**, **OverlayFS**, ***capabilities*** i **seccomp**.
+-   Construir un contenidor **a mà** amb `unshare` i `chroot`.
+-   Explicar per què **root dins del contenidor és root al host**, i què hi canvien els espais de noms d'usuari.
+-   Comparar l'aïllament d'un contenidor amb el d'una VM.
+:::
+
+# Un contenidor és un procés
+
+## No hi ha cap objecte **contenidor** al nucli
+
+:::::: columns
+:::: {.column width="55%"}
+-   El nucli de Linux no té cap crida `create_container()`.
+-   Un contenidor és un procés (o un grup) normal, al qual s'apliquen diverses funcions del nucli:
+
+::: {.fragment}
+| Peça | Controla |
+|:---|:---|
+| **Espais de noms** | Què **veu** el procés |
+| **cgroups** | **Quants** recursos pot fer servir |
+| **Sistema de fitxers arrel** (OverlayFS) | Quins **fitxers** té |
+| ***Capabilities*****, seccomp, LSM** | Què **pot fer** |
+:::
+::::
+
+::: {.column width="45%"}
+![](figures/01/container_simple.png){width="85%"}
+:::
+::::::
+
+## Espais de noms
+
+Cada espai de noms dona al procés la seva pròpia còpia d'un recurs global:
+
+::: nonincremental
+| Espai | Aïlla | Dins del contenidor es veu... |
+|:---|:-----------------------|:-----------------------|
+| `pid` | Números de procés | El primer procés és el **PID 1** |
+| `mnt` | Punts de muntatge | El seu propi `/` |
+| `net` | Interfícies, rutes, ports | Només `lo` (i la interfície que li doni el motor) |
+| `uts` | Nom de la màquina | El seu propi `hostname` |
+| `ipc` | Memòria compartida i cues de System V/POSIX | Només els seus objectes |
+| `user` | UID i GID | Pot ser root (UID 0) sense ser-ho al host |
+| `cgroup` | Vista de `/sys/fs/cgroup` | Només el seu subarbre |
+| `time` | Rellotges `CLOCK_MONOTONIC` i `BOOTTIME` | Un temps d'arrencada propi |
+:::
+
+:::{.exemple .fragment}
+
+``` bash
+lsns                      # espais de noms del sistema i el primer procés de cadascun
+ls -l /proc/$$/ns         # els de la shell actual
+```
+
+:::
+
+:::{.reflexio .fragment}
+Imagina un contenidor i el host tenen el mateix número a `uts`, què passa si el contenidor canvia el nom de la màquina?
+:::
+
+## Demo: un contenidor sense Docker
+
+::: {.panel-tabset}
+
+### Debian
+
+``` bash
+mkdir -p rootfs/{bin,proc}
+cp /bin/busybox rootfs/bin/                        # apt install busybox-static
+for c in sh ls ps hostname mount ip id; do ln -s busybox rootfs/bin/$c; done
+
+sudo unshare --pid --fork --uts --net --mount --ipc chroot rootfs /bin/sh
+# Dins:
+mount -t proc proc /proc
+hostname contenidor
+ps          # PID 1 = /bin/sh
+ip link     # només lo
+```
+
+### Amazon Linux 2023
+
+``` bash
+mkdir -p rootfs/{bin,proc}
+for b in bash ls ps hostname mount ip id; do        # no hi ha busybox: copiem binaris
+  p=$(type -P $b) || { echo "falta $b"; continue; }
+  cp "$p" rootfs/bin/
+  for lib in $(ldd "$p" | grep -o '/[^ ]*'); do     # i les seves biblioteques
+    mkdir -p rootfs$(dirname $lib); cp $lib rootfs$lib
+  done
+done
+ln -sf bash rootfs/bin/sh
+
+sudo unshare --pid --fork --uts --net --mount --ipc chroot rootfs /bin/sh
+# Dins: mount -t proc proc /proc; hostname contenidor; ps; ip link
+```
+
+:::
+
+-   Des d'una altra terminal del host, `ps -ef` mostra el `/bin/sh` amb un PID normal.
+-   Fixeu-vos: **no hem limitat cap recurs** i el procés continua sent **root**. Encara no és un contenidor segur.
+
+## cgroups v2: quant en pot fer servir
+
+-   Una jerarquia de directoris a `/sys/fs/cgroup`. Cada directori és un grup de processos, i els seus fitxers en fixen els límits.
+
+::: {.fragment}
+| Controlador | Fitxer | Exemple |
+|:-------------|:-----------------------|:-----------------------|
+| `memory` | `memory.max` | `200M`: si el grup el supera i no pot alliberar memòria, el nucli **mata** un procés del grup |
+| `cpu` | `cpu.max` | `50000 100000`: 50 ms de CPU cada 100 ms (mitja CPU) |
+| `pids` | `pids.max` | `100`: protecció contra una bomba de `fork()` |
+| `io` | `io.max` | Límit de bytes o operacions per segon en un dispositiu |
+| `cpuset` | `cpuset.cpus` | Quines CPU pot fer servir |
+:::
+
+::: {.fragment}
+
+Podem testar-ho:
+
+``` bash
+systemd-run --scope -p MemoryMax=200M -p CPUQuota=50% bash   # un grup temporal
+cat /sys/fs/cgroup/system.slice/*/memory.events               # oom_kill: quantes vegades
+docker run --memory 200m --cpus 0.5 --pids-limit 100 ...      # el mateix, des de Docker
+```
+:::
+
+## Error comú: cgroups i xarxa
+
+::: {.errorcomu title="Els cgroups no limiten l'ample de banda de xarxa"}
+cgroups v2 **no té cap controlador de xarxa**. Per limitar l'ample de banda d'un contenidor cal fer servir el control de trànsit del nucli (`tc`) sobre la seva interfície, o eines del motor de contenidors o de l'orquestrador que ho fan per sota.
+:::
+
+-   cgroups v1 tenia `net_cls` i `net_prio`, però només **etiquetaven** el trànsit perquè `tc` o el tallafoc el tractessin; no limitaven res per si sols.
+
+## OverlayFS: quins fitxers té
+
+``` bash
+mkdir lower upper work merged
+echo base > lower/a.txt; echo base > lower/b.txt
+sudo mount -t overlay overlay -o lowerdir=lower,upperdir=upper,workdir=work merged
+echo canvi > merged/a.txt; rm merged/b.txt; echo nou > merged/c.txt
+ls -l upper
+```
+
+::: fragment
+``` text
+-rw-r--r-- 1 root root    6 a.txt      ← còpia modificada (copy-up)
+c--------- 2 root root 0, 0 b.txt      ← whiteout: "b.txt està esborrat"
+-rw-r--r-- 1 root root    4 c.txt      ← fitxer nou
+```
+:::
+
+-   `lower` **no canvia mai**: diversos contenidors poden compartir les mateixes capes inferiors.
+-   Modificar un fitxer gran de la capa inferior el **copia sencer** a la superior (*copy-up*) la primera vegada.
+-   És la mateixa idea que les imatges base de qcow2, però a nivell de **fitxer** en lloc de bloc.
+
+# Root i seguretat
+
+## Root dins és root fora
+
+-   Sense espai de noms d'usuari, el procés del contenidor té **UID 0** al host.
+-   Els espais de noms li **amaguen** coses, però el que pugui tocar, ho toca com a root:
+
+::: {.fragment}
+
+``` bash
+docker run --rm -v /tmp/dades:/dades img sh -c 'echo x > /dades/f.txt'
+ls -l /tmp/dades/f.txt          # -rw-r--r-- 1 root root ... f.txt
+docker run --rm -it -v /:/host img chroot /host   # una shell de root al host
+```
+
+:::
+
+::: {.errorcomu .fragment title="El grup docker equival a ser root"}
+Qui pot parlar amb el *daemon* de Docker (`/var/run/docker.sock`) pot muntar `/` del host dins d'un contenidor. Afegir un usuari al grup `docker` és donar-li root. I `chmod g+rw /var/run/docker.sock` no cal: el socket ja és `root:docker` amb permisos 660.
+:::
+
+:::{.reflexio}
+Si estic al grup docker però no tinc sudo, quin és el camí més curt per ser root?
+:::
+
+## *Capabilities* i seccomp: el que no pot fer root
+
+-   Linux divideix els poders de root en unes 40 ***capabilities***. Docker en dona **14** per defecte:
+
+:::{.fragment}
+``` bash
+docker run --rm img grep CapEff /proc/self/status     # 00000000a80425fb
+capsh --decode=00000000a80425fb
+# cap_chown, cap_dac_override, cap_fowner, cap_fsetid, cap_kill, cap_setgid, cap_setuid,
+# cap_setpcap, cap_net_bind_service, cap_net_raw, cap_sys_chroot, cap_mknod,
+# cap_audit_write, cap_setfcap
+```
+:::
+
+-   Sense `CAP_NET_ADMIN`, `ip link add ...` falla amb *Operation not permitted*. Sense `CAP_SYS_ADMIN`, no pot muntar sistemes de fitxers.
+-   **seccomp**: un filtre de crides al sistema. El perfil per defecte de Docker en bloqueja algunes desenes (`kexec_load`, `reboot`...).
+-   **AppArmor/SELinux**: regles d'accés obligatòries a sobre de tot això.
+
+::: {.bonapractica .fragment title="Principi del mínim privilegi"}
+`--cap-drop ALL` i afegir només el que calgui; `--user 1000:1000`; `--read-only`. **Mai** `--privileged` sense un motiu molt clar: desactiva gairebé totes aquestes proteccions.
+:::
+
+## Espais de noms d'usuari i contenidors *rootless*
+
+-   Amb un espai de noms d'**usuari**, el UID 0 de dins correspon a un usuari **sense privilegis** de fora:
+
+:::{.fragment}
+``` bash
+$ id                                   # al host: uid=1000(alu)
+$ unshare --user --map-root-user sh
+# id                                   # uid=0(root)
+# cat /proc/self/uid_map               #          0       1000          1
+# touch /etc/prova                     # Permission denied
+```
+:::
+
+-   **Podman** (sense *daemon*) i **Docker rootless** executen tot el motor així: una fuita del contenidor dona, com a molt, els permisos de l'usuari.
+-   Limitacions: no es poden fer servir ports \< 1024 sense configurar-ho, alguns sistemes de fitxers no suporten la correspondència de UID, i el rendiment de xarxa és menor.
+
+## El preu dels espais de noms d'usuari
+
+-   Dins del seu espai d'usuari, un usuari normal és root **sobre el que és seu**:
+
+:::{.exemple .fragment}
+``` bash
+$ ip link add br0 type bridge                       # Operation not permitted
+$ unshare --user --map-root-user --net sh -c \
+    'ip link add br0 type bridge && ip -br link'    # funciona: lo i br0
+```
+:::
+
+-   El pont només existeix al seu espai de xarxa, però per crear-lo ha arribat a codi del nucli (xarxa, tallafoc `nf_tables`...) que abans només podia tocar root.
+
+::: {.errorcomu .fragment title="Cas real: CVE-2024-1086"}
+Un error a `nf_tables`, present al nucli des del 2014, permetia a un usuari normal fer-se root. L'exploit públic necessitava un espai de noms d'usuari per arribar a `nf_tables`. Debian i Ubuntu, amb nuclis antics, eren vulnerables per defecte. La CISA en va confirmar l'ús en campanyes de *ransomware* (2025).
+:::
+
+::: {.bonapractica .fragment title="Mitigacions"}
+Nucli **actualitzat**, sobretot. Ubuntu restringeix amb AppArmor qui pot crear espais de noms d'usuari. En un servidor **sense** contenidors es poden desactivar (`user.max_user_namespaces=0`); amb contenidors, no.
+:::
+
+# Contenidors i VM
+
+## Qui crea realment el contenidor
+
+``` text
+docker (CLI) ──API──► dockerd ──► containerd ──► containerd-shim ──► runc ──► el vostre procés
+                       imatges,     cicle de         manté el             crea espais de noms,
+                       xarxes,      vida dels        procés quan          cgroups, pivot_root,
+                       volums       contenidors      runc acaba           i fa exec()
+```
+
+-   **runc** (o **crun**) és el *runtime* de baix nivell (especificació OCI): l'únic que parla amb el nucli per crear el contenidor, i després desapareix.
+-   **containerd** és el de nivell alt: descarrega imatges, prepara el sistema de fitxers i manté els contenidors.
+-   **Podman** no té *daemon*: la CLI crea el contenidor directament (amb `conmon` i `crun`).
+-   **LXC/Incus**: contenidors **de sistema** (amb `init` i serveis), més semblants a una VM lleugera.
+
+## VM o contenidor?
+
+::: nonincremental
+|   | VM | Contenidor |
+|:-----------------------|:-----------------------|:-----------------------|
+| Frontera d'aïllament | El maquinari virtual (VT-x, EPT) | Les funcions del nucli compartit |
+| Una vulnerabilitat del nucli... | ...afecta un convidat | ...afecta **tots** els contenidors i el host |
+| Sistema operatiu | Qualsevol (Windows, BSD, un altre Linux) | El nucli del host |
+| Arrencada | Segons (un nucli sencer) | Mil·lisegons (un `exec()`) |
+| Memòria per instància | Un SO sencer | Només l'aplicació |
+:::
+
+-   **Docker a Mac i Windows** executa una **VM Linux** amb un nucli Linux, i els contenidors van a dins. Per això les imatges són Linux.
+-   Existeixen contenidors **Windows**, amb un nucli Windows, però no poden executar imatges Linux (ni a l'inrevés).
+
+## Experiment: temps d'arrencada, ben mesurat
+
+``` bash
+time docker run --rm debian:bookworm-slim true    # la imatge ja descarregada abans
+systemd-analyze                                    # dins d'una VM acabada d'arrencar
+```
+
+-   `true` acaba de seguida: es mesura **només** el cost de crear i destruir el contenidor.
+-   Per a la VM, `systemd-analyze` dona el temps de nucli + espai d'usuari, **sense** el firmware ni el carregador d'arrencada: compteu-lo també (cronòmetre).
+
+## Exercici: diagnostica
+
+::: {.exercici title="Què ho explica?"}
+1.  Un contenidor amb `--memory 256m` mor amb codi de sortida 137 quan processa un fitxer gran.
+2.  `ip link add br0 type bridge` falla dins d'un contenidor amb *Operation not permitted*, tot i que `id` diu `uid=0(root)`.
+3.  Esborrar un fitxer de 500 MB dins d'un contenidor no allibera espai del disc del host.
+4.  Un usuari sense `sudo`, però al grup `docker`, edita `/etc/shadow` del host.
+:::
+
+:::: fragment
+::: {.solucio title="Solució"}
+1.  El **cgroup** de memòria: ha superat `memory.max` i el nucli ha matat el procés (137 = 128 + 9, `SIGKILL`). `docker inspect` → `OOMKilled: true`.
+2.  Li falta la ***capability*** `CAP_NET_ADMIN`: ser UID 0 no vol dir tenir tots els poders.
+3.  El fitxer era a una capa **inferior** d'OverlayFS: esborrar-lo crea un *whiteout* a la capa superior, però la inferior no canvia.
+4.  El grup `docker` és equivalent a root: `docker run -v /:/host ...`.
+:::
+::::
+
+## Resum
+
+::: {.resum}
+-   Un contenidor és un **procés** amb: espais de noms (què veu), cgroups (quant fa servir), un sistema de fitxers arrel (OverlayFS) i *capabilities* + seccomp + LSM (què pot fer).
+-   cgroups v2: memòria, CPU, `pids`, E/S. **No** limiten la xarxa.
+-   **Root dins és root fora** sense espai de noms d'usuari. El grup `docker` equival a root. *Rootless* ho resol.
+-   runc crea el contenidor; containerd el gestiona; Docker i Podman són la interfície.
+-   Contenidor: nucli compartit, mil·lisegons. VM: nucli propi, aïllament de maquinari.
+:::

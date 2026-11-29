@@ -1,0 +1,329 @@
+---
+title: "Contenidors (II)"
+subtitle: "Imatges i Dockerfile"
+author: "Jordi Mateo Fornés"
+
+format:
+  revealjs:
+    theme: [simple, ../../../_extensions/udl-course/styles/revealjs.scss, ../../../styles/slides.scss]
+    filters: [ ../../../_extensions/udl-course/components.lua]
+    transition: fade
+    slide-number: true
+    incremental: true
+    chalkboard: false
+    slide-level: 2
+    width: 1600
+    height: 900
+    margin: 0.08
+    center: false
+    footer: 'Administració i Manteniment de Sistemes i Aplicacions (AMSA) &nbsp; <a href="/index.html" class="home-link" aria-label="Inici"><svg class="home-icon" viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 52 C27 43 39 31 60 12 C78 30 93 42 108 51" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 48 C25 64 25 76 24 87 C35 84 45 85 53 87 M95 48 C95 64 95 76 97 87 C87 84 77 85 68 87" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 87V70 C51 64 55 60 60 60 C65 60 69 64 69 70V87Z" fill="currentColor"/><path d="M82 29V17 C82 14 84 13 87 13H94 C96 13 97 15 96 17 C94 20 93 24 94 32Z" fill="currentColor"/></svg></a>'
+editor: visual
+---
+
+## Objectius de la sessió
+
+::: {.objectius title="En acabar la sessió, has de ser capaç de"}
+-   Descriure una **imatge OCI**: capes, configuració, manifest i índex, identificats per **digest**.
+-   Escriure un **Dockerfile** i preveure quines capes crea i quines es reaprofiten de la memòria cau.
+-   Explicar la diferència entre la forma ***exec*** i la forma ***shell***, i el problema del **PID 1**.
+-   Fer servir **multistage** per separar construcció i execució, i saber quan val la pena.
+-   Fixar versions amb **etiquetes** i **digests**, i publicar imatges en un **registre**.
+:::
+
+# Què és una imatge
+
+## Una imatge OCI per dins
+
+```bash
+docker pull debian:trixie-slim                # save no descarrega: la imatge ha de ser local
+docker save debian:trixie-slim -o img.tar && tar tf img.tar
+# blobs/sha256/10af1d...   blobs/sha256/67b80c...   ...   index.json   manifest.json   oci-layout
+```
+
+::: nonincremental
+| Peça | Què conté |
+|:--|:--|
+| **Capes** | Fitxers `.tar` (al registre, comprimits): els canvis de cada pas respecte a l'anterior |
+| **Configuració** | JSON: `Entrypoint`, `Cmd`, `Env`, `User`, `WorkingDir`, arquitectura, historial |
+| **Manifest** | JSON: el digest de la configuració i la llista de digests de les capes, amb el seu tipus |
+| **Índex** | Llista de manifests, un per arquitectura (`amd64`, `arm64`...) |
+:::
+
+-   Tot s'identifica pel **SHA-256 del contingut** (*digest*). Si canvia un byte, canvia el digest.
+
+## Què hi ha (i què no) en una imatge base
+
+-   Una imatge `debian` o `ubuntu` conté **l'espai d'usuari**: `bash`, `apt`, biblioteques, fitxers de configuració.
+-   **No** conté nucli, controladors, carregador d'arrencada ni `systemd` en marxa: el nucli és el del host.
+-   `FROM scratch`: una imatge **buida**. Les imatges oficials de Debian i Ubuntu es construeixen així:
+
+:::{.fragment}
+```dockerfile
+FROM scratch
+ADD rootfs.tar.xz /          # ADD descomprimeix els .tar locals; COPY no
+CMD ["bash"]
+```
+:::
+
+::: {.exercici .fragment title="Mesureu-ho"}
+`docker pull debian:trixie-slim && docker image ls`. Quant ocupa? Compareu-ho amb el `.qcow2` d'una instal·lació mínima de Debian.
+:::
+
+:::{.exercici .fragment title="Quantes capes té?"}
+```bash
+docker image inspect debian:trixie-slim -f '{{len .RootFS.Layers}}'   # 1
+docker history debian:trixie-slim                                    # un sol pas amb mida
+```
+Per què només una? Relacioneu-ho amb el Dockerfile de sobre.
+:::
+
+# Construir imatges
+
+## Dockerfile: les instruccions bàsiques
+
+::: nonincremental
+| Instrucció | Fa | Crea capa? |
+|:--|:--|:-:|
+| `FROM imatge:etiqueta` | Imatge de partida | – |
+| `RUN ordre` | Executa una ordre **en construir** | **Sí** |
+| `COPY origen destí` | Copia fitxers del **context** | **Sí** |
+| `ADD origen destí` | Com `COPY`, però descomprimeix `.tar` locals i accepta URL | **Sí** |
+| `WORKDIR /app` | Directori de treball de les instruccions següents i del contenidor | Només si crea el directori |
+| `ENV CLAU=valor` | Variable d'entorn | No |
+| `USER app` | Usuari amb què s'executa la resta i el contenidor | No |
+| `EXPOSE 8000` | **Documenta** el port. No l'obre! | No |
+| `CMD` / `ENTRYPOINT` | Què s'executa en **arrencar** el contenidor | No |
+:::
+
+## Un primer Dockerfile... mal fet
+
+```dockerfile
+FROM debian
+RUN apt-get update
+RUN apt-get install cowsay
+RUN rm -rf /var/lib/apt/lists/*
+CMD /usr/games/cowsay AMSA
+```
+
+```bash
+docker build -t amsa:mal .        # el nom ha d'anar en minúscules
+```
+
+:::{.fragment}
+```text
+Do you want to continue? [Y/n] Abort.
+ERROR: failed to solve: process "/bin/sh -c apt-get install cowsay" did not complete successfully: exit code: 1
+```
+:::
+
+:::{.reflexio .fragment}
+Hi afegim `-y` i ja construeix. Però quins altres problemes té aquest Dockerfile?
+:::
+
+## ... i ben fet
+
+```dockerfile
+FROM debian:trixie-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends cowsay \
+ && rm -rf /var/lib/apt/lists/*
+CMD ["/usr/games/cowsay", "AMSA"]
+```
+
+```bash
+docker build -t amsa:be .
+docker history amsa:mal     # la capa d'apt-get update ocupa espai; la del rm, 0 B
+docker image ls amsa        # compareu les dues mides
+```
+
+-   `-y`: si cal instal·lar dependències, `apt-get` demana confirmació; sense ningú per respondre, avorta.
+-   Tot en **un sol `RUN`**: si `rm` va en un altre `RUN`, les llistes d'`apt` queden a la capa anterior i la imatge no s'aprimeix (*whiteout*, 05c).
+-   Versió de la imatge base fixada (`trixie-slim`), no `latest`. I `CMD` en forma de llista (ho veurem aviat).
+
+## La memòria cau de capes
+
+-   Cada instrucció genera una capa. Si la instrucció **i** el que fa servir no han canviat, es **reaprofita**.
+-   Quan una capa canvia, **totes les següents** es tornen a construir.
+
+::: {.columns .fragment}
+::: {.column width="50%"}
+**A**
+```dockerfile
+FROM base
+COPY missatge.txt /missatge.txt
+RUN instal·lar-dependencies   # 3 s
+CMD ["cat", "/missatge.txt"]
+```
+:::
+::: {.column width="50%"}
+**B**
+```dockerfile
+FROM base
+RUN instal·lar-dependencies   # 3 s
+COPY missatge.txt /missatge.txt
+CMD ["cat", "/missatge.txt"]
+```
+:::
+:::
+
+:::: fragment
+Canviem `missatge.txt` i tornem a construir: **A triga 3,5 s** (torna a instal·lar), **B triga 0,3 s** (`RUN ... CACHED`).
+
+**Regla:** primer el que canvia poc (dependències), al final el que canvia sovint (el codi).
+::::
+
+## El context i `.dockerignore`
+
+-   El **context** és el directori que passeu a `docker build` (el `.`). `COPY . .` copia tot el que hi hagi.
+-   Sense `.dockerignore`, hi van a parar `.git`, `.venv`, `node_modules`, fitxers `.env` amb contrasenyes...
+
+:::{.exemple .fragment}
+```bash
+echo "DB_PASSWORD=secret" > .env
+dd if=/dev/zero of=dades.bin bs=1M count=200      # un fitxer gran que no cal
+docker build -t app .                             # transferring context: 209.7MB
+docker run --rm app cat .env                      # DB_PASSWORD=secret
+```
+:::
+
+:::{.fragment}
+```text
+# .dockerignore
+.git
+.venv
+__pycache__
+.env
+Dockerfile
+.dockerignore
+```
+:::
+
+::: {.bonapractica .fragment title="Patró per a una aplicació Python"}
+```dockerfile
+FROM python:3.13-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+USER nobody
+CMD ["python", "main.py"]
+```
+:::
+
+# Executar bé
+
+## Forma *exec*, forma *shell* i el PID 1
+
+-   `CMD ["sleep", "1000"]` (*exec*): el procés **és** el PID 1.
+-   `CMD sleep 1000` (*shell*): el PID 1 és `/bin/sh -c "sleep 1000"`.
+-   El nucli **no** aplica l'acció per defecte de `SIGTERM` al PID 1 d'un espai de noms: si el programa no té cap gestor, el senyal **s'ignora**.
+
+:::: fragment
+::: nonincremental
+| Prova (`docker stop`) | Temps | Codi de sortida |
+|:--|:-:|:-:|
+| `sleep` com a PID 1 | **10,1 s** | 137 (`SIGKILL` als 10 s) |
+| `sh -c "..."` com a PID 1 | **10,1 s** | 137 |
+| `docker run --init` (`docker-init` és el PID 1) | **0,13 s** | 143 (`SIGTERM`) |
+:::
+::::
+
+-   Solucions: forma *exec*; `exec` al final dels scripts d'arrencada; `--init` (o `tini`) si el programa no gestiona senyals ni recull zombis.
+
+## `CMD` o `ENTRYPOINT`?
+
+::: nonincremental
+| Dockerfile | `docker run img` | `docker run img --help` |
+|:--|:--|:--|
+| `CMD ["python", "app.py"]` | `python app.py` | `--help` (substitueix el `CMD`: error) |
+| `ENTRYPOINT ["python", "app.py"]` | `python app.py` | `python app.py --help` |
+| `ENTRYPOINT ["python", "app.py"]` + `CMD ["--port", "8000"]` | `python app.py --port 8000` | `python app.py --help` |
+:::
+
+-   `ENTRYPOINT`: el programa que **és** el contenidor. `CMD`: els arguments per defecte (que l'usuari pot canviar).
+-   `docker run --entrypoint sh img` permet entrar en una imatge amb `ENTRYPOINT` per depurar-la.
+
+## Multistage: construir en una imatge, executar en una altra
+
+```dockerfile
+FROM gcc:14 AS build
+WORKDIR /src
+COPY hola.c .
+RUN gcc -O2 -static -o hola hola.c
+
+FROM scratch
+COPY --from=build /src/hola /hola
+CMD ["/hola"]
+```
+
+-   La primera etapa té el compilador (centenars de MB). La imatge final només té el **binari**: la capa fa **791 kB**.
+-   No hi ha shell ni gestor de paquets: menys superfície d'atac, però també menys eines per depurar.
+-   Per a **Python** el guany és menor: no hi ha binari a extreure, i el que més pesa és la imatge base. Triar `-slim` en lloc de la imatge completa sol estalviar més que el multistage. Sí que ajuda si cal un compilador per instal·lar alguna dependència.
+
+# Distribuir
+
+## Etiquetes i digests
+
+-   **Etiqueta** (`python:3.13-slim`, `myuser/api:v1.2`): un **nom mòbil**. El propietari la pot apuntar a una imatge nova en qualsevol moment.
+-   `latest` és només l'etiqueta per defecte: no vol dir "la més nova".
+-   **Digest** (`python@sha256:...`): el hash del contingut. **Sempre** és la mateixa imatge.
+
+:::{.fragment}
+```bash
+docker pull python:3.13-slim
+docker image inspect python:3.13-slim -f '{{.RepoDigests}}'   # buit en imatges que només heu construït
+docker run python@sha256:<digest>      # reproduïble: no canviarà mai
+```
+:::
+
+::: {.bonapractica .fragment title="A producció"}
+Etiquetes amb versió completa per llegir-les (`3.13.N-slim-trixie`) i **digest** per desplegar: `FROM python:3.13-slim@sha256:...`. Actualitzar vol dir canviar el digest conscientment, no esperar que l'etiqueta canviï sola.
+:::
+
+## Registres i arquitectures
+
+-   Un **registre** guarda imatges: Docker Hub, GHCR, ECR (laboratori), o un de propi (`registry:3`).
+-   El nom porta el registre: `docker.io/library/python:3.13`, `ghcr.io/usuari/api:v1`, `<compte>.dkr.ecr.us-east-1.amazonaws.com/api:v1`.
+-   `docker login`, `docker tag`, `docker push`, `docker pull`.
+-   Una imatge `amd64` en un host `arm64` dona `exec format error`:
+    -   construir per a diverses arquitectures: `docker buildx build --platform linux/amd64,linux/arm64`;
+    -   o executar-la emulada amb **`qemu-user`** i `binfmt_misc`: el mateix que vau fer amb `qemu-arm` a la unitat 01, ara automàtic.
+
+## Exercici: arregla aquest Dockerfile
+
+::: {.exercici title="Troba els problemes (n'hi ha almenys sis)"}
+```dockerfile
+FROM python
+COPY . .
+RUN apt update
+RUN apt install curl
+RUN pip install -r requirements.txt
+RUN rm -rf /root/.cache
+EXPOSE 8000
+CMD python app.py
+```
+:::
+
+:::: fragment
+::: {.solucio title="Solució"}
+1.  `FROM python` sense etiqueta (és `latest`) i la imatge completa: millor `python:3.13-slim`.
+2.  Sense `WORKDIR`: el codi es copia a `/`, barrejat amb el sistema.
+3.  `COPY . .` abans d'instal·lar: qualsevol canvi al codi torna a instal·lar-ho tot. Primer `requirements.txt`.
+4.  Sense `.dockerignore`: copia `.git`, `.venv`, `.env`...
+5.  `apt install` sense `-y`: falla (i en scripts, `apt-get`). `update` i `install` en `RUN` separats: la capa d'`update` pot quedar desfasada a la memòria cau. I no es netegen les llistes d'`apt`.
+6.  `rm -rf /root/.cache` en un `RUN` a part no redueix la mida: millor `pip install --no-cache-dir`.
+7.  `CMD` en forma *shell*: el `SIGTERM` no arriba a Python. Millor `CMD ["python", "app.py"]`, i que l'aplicació gestioni `SIGTERM` (o `--init`).
+8.  S'executa com a root: afegir `USER`.
+:::
+::::
+
+## Resum
+
+::: {.resum}
+-   Imatge OCI = **capes** + **configuració** + **manifest** (+ **índex** per a diverses arquitectures), tot per digest.
+-   Dockerfile: `RUN`, `COPY` i `ADD` creen capes; la resta, gairebé tot metadades. `EXPOSE` no obre res.
+-   Memòria cau: el que canvia poc, a dalt. Esborrar en una capa posterior no aprima la imatge.
+-   Forma *exec* o `--init`: si no, `docker stop` triga 10 s. `ENTRYPOINT` = el programa, `CMD` = els arguments.
+-   Multistage: compilar en una imatge, executar el binari en una altra (`scratch`).
+-   Etiqueta = nom mòbil; **digest** = contingut fix.
+:::
