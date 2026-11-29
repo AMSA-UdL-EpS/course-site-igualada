@@ -224,6 +224,19 @@ Jordi Mateo Fornés
 <li class="fragment">Escriure regles de <code>sudo</code> segures, i substituir setuid per <strong><em>capabilities</em></strong>.</li>
 </ul>
 </div>
+<aside class="notes">
+<p>A la sessió anterior hem vist com un procés obté un UID. Avui: què pot fer amb aquest UID. Tot el que veurem ho comprova el nucli a cada <code>open()</code>, <code>execve()</code> o <code>unlink()</code>.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section>
 <section id="el-model-clàssic" class="title-slide slide level1 center">
@@ -243,6 +256,21 @@ Jordi Mateo Fornés
 <li class="fragment">Conseqüència sorprenent: si <code>chmod 077 f</code> i ets el propietari, <strong>no</strong> hi pots accedir, encara que <em>others</em> sí.</li>
 <li class="fragment">root (més exactament, <code>CAP_DAC_OVERRIDE</code>) se salta les comprovacions de lectura i escriptura.</li>
 </ul>
+<aside class="notes">
+<p>L’algorisme és el que cal entendre bé. El nucli no suma permisos: mira <strong>una sola</strong> categoria. Si ets el propietari, només compten els bits d’owner. Si no ho ets però ets del grup, només compten els de grup. Si no, els d’<em>other</em>.</p>
+<p>D’aquí ve la conseqüència sorprenent: amb <code>chmod 077 f</code>, el propietari no pot llegir el seu fitxer encara que tothom altre sí. El mateix passa amb el grup: si ets del grup i el grup té <code>---</code>, no et serveix de res que <em>other</em> tingui <code>r--</code>.</p>
+<p>root se salta les comprovacions de lectura i escriptura gràcies a una <em>capability</em>, <code>CAP_DAC_OVERRIDE</code>; ho reprenem al final de la sessió.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="permisos-en-directoris" class="slide level2">
 <h2>Permisos en directoris</h2>
@@ -285,6 +313,21 @@ Jordi Mateo Fornés
 <div class="fragment">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a aria-label="1"></a><span class="fu">chmod</span> <span class="at">-R</span> u=rwX,g=rX,o= projecte/    <span class="co"># X: x només als directoris (i als fitxers que ja eren executables)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<aside class="notes">
+<p>Un directori és una llista de noms, i els bits volen dir una altra cosa. <code>r</code> és llistar els noms. <code>x</code> és travessar: entrar a un fitxer del qual ja saps el nom. <code>w</code> és crear, esborrar o reanomenar entrades.</p>
+<p>Dos exemples per a la pissarra. Amb <code>711</code>, <code>ls</code> falla, però <code>cat dir/secret</code> funciona si saps que existeix. I esborrar un fitxer depèn del <strong>directori</strong>, no del fitxer: amb <code>w</code> al directori pots esborrar fitxers d’altres, encara que siguin de només lectura (si no hi ha <em>sticky bit</em>).</p>
+<p>La <code>X</code> majúscula de <code>chmod</code> posa execució només als directoris (i als fitxers que ja eren executables). <code>chmod -R 750</code> posaria <code>x</code> també a tots els documents.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="umask-una-màscara-no-una-resta" class="slide level2">
 <h2>umask: una màscara, no una resta</h2>
@@ -328,6 +371,21 @@ Jordi Mateo Fornés
 <ul>
 <li class="fragment">La resta només funciona per casualitat quan cap bit de la umask cau en un bit que ja era 0.</li>
 </ul>
+<aside class="notes">
+<p>Els programes demanen un mode (666 per a fitxers, 777 per a directoris) i el nucli <strong>apaga</strong> els bits que hi ha a la umask. És una operació de bits, no una resta.</p>
+<p>La majoria de vegades la resta dona el mateix, i per això l’error passa desapercebut. El cas que ho demostra és <code>033</code>: la resta donaria 633, però el resultat real és 644. La umask vol apagar <code>x</code> a grup i a <em>others</em>, i en un fitxer de 666 ja estaven apagats.</p>
+<p><code>002</code> és la de les carpetes de grup (el grup pot escriure); <code>077</code>, la de qui no vol que ningú vegi res seu.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="bits-especials" class="slide level2">
 <h2>Bits especials</h2>
@@ -371,6 +429,21 @@ Jordi Mateo Fornés
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a aria-label="1"></a><span class="fu">sudo</span> install <span class="at">-d</span> <span class="at">-g</span> developers <span class="at">-m</span> 2775 /srv/projecte    <span class="co"># setgid + grup + umask 002 = col·laboració</span></span>
 <span id="cb3-2"><a aria-label="2"></a><span class="fu">find</span> / <span class="at">-xdev</span> <span class="at">-perm</span> <span class="at">-4000</span> <span class="at">-type</span> f <span class="dv">2</span><span class="op">&gt;</span>/dev/null           <span class="co"># auditar setuid: compareu amb una llista coneguda</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<aside class="notes">
+<p>Tres bits més. setuid: el programa s’executa amb l’UID efectiu del propietari; és el cas de <code>passwd</code> que vam veure a la sessió anterior. setgid en un directori: els fitxers nous hereten el grup del directori, i és la base de les carpetes compartides. <em>Sticky bit</em>: en un directori on tothom pot escriure, com <code>/tmp</code>, només el propietari d’un fitxer el pot esborrar.</p>
+<p>L’ordre <code>install -d</code> crea la carpeta amb grup, permisos i setgid d’un sol cop. Combinada amb <code>umask 002</code>, és la manera clàssica de fer una carpeta de grup.</p>
+<p>Els executables setuid de root són un vector d’atac: el <code>find</code> amb <code>-perm -4000</code> els llista, i cal comparar-los amb una llista coneguda.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="error-comú-setuid-en-scripts" class="slide level2">
 <h2>Error comú: setuid en scripts</h2>
@@ -385,6 +458,21 @@ Jordi Mateo Fornés
 <ul>
 <li class="fragment">I si funcionés, seria pitjor: un script setuid de root és una shell de root per a qui pugui manipular-ne l’entorn (<code>PATH</code>, <code>IFS</code>…).</li>
 </ul>
+<aside class="notes">
+<p>Molts tutorials diuen que es pot posar setuid a un script per executar-lo com a root. A Linux no funciona: el nucli ignora el bit en fitxers que comencen per <code>#!</code>. Ho hem comprovat: el script continua mostrant l’UID de l’usuari.</p>
+<p>El motiu és de seguretat: entre que el nucli llegeix la primera línia i l’intèrpret obre el fitxer, un atacant podria canviar-lo. I encara que funcionés, seria perillós: l’usuari controla l’entorn (<code>PATH</code>, variables) amb què s’executa la shell.</p>
+<p>Per donar privilegis a un script, la solució és una regla de <code>sudo</code> per a aquell script concret.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section></section>
 <section>
 <section id="acl" class="title-slide slide level1 center">
@@ -404,6 +492,20 @@ Jordi Mateo Fornés
 <span id="cb5-5"><a aria-label="5"></a><span class="ex">setfacl</span> <span class="at">-b</span> dades.txt                  <span class="co"># treure totes les ACL</span></span>
 <span id="cb5-6"><a aria-label="6"></a><span class="ex">setfacl</span> <span class="at">-d</span> <span class="at">-m</span> g:devops:rwX /srv/projecte   <span class="co"># ACL per defecte: l'hereten els fitxers nous</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<aside class="notes">
+<p>El model de propietari, grup i altres no pot expressar “alice llegeix, bob escriu, charlie res” sense crear un grup per a cada combinació. Les ACL permeten afegir entrades per a usuaris i grups concrets.</p>
+<p>Mostreu les ordres bàsiques: <code>setfacl -m</code> afegeix, <code>-x</code> treu una entrada, <code>-b</code> les treu totes, i <code>-d</code> defineix l’ACL <strong>per defecte</strong> d’un directori, que hereten els fitxers nous. El <code>+</code> al final dels permisos de <code>ls -l</code> és l’únic avís que hi ha ACL: si no el mireu, no sabreu per què algú pot o no pot accedir.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="la-màscara" class="slide level2">
 <h2>La màscara</h2>
@@ -421,6 +523,21 @@ Jordi Mateo Fornés
 <span id="cb6-7"><a aria-label="7"></a><span class="ex">mask::r--</span></span>
 <span id="cb6-8"><a aria-label="8"></a><span class="ex">other::r--</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<aside class="notes">
+<p>La màscara és el límit màxim per a tot el que no és el propietari ni <em>other</em>: usuaris amb nom, grups amb nom i el grup propietari.</p>
+<p>El comportament que més sorprèn: quan hi ha ACL, els bits de grup de <code>ls -l</code> són la <strong>màscara</strong>, i <code>chmod g-w</code> canvia la màscara. Aquí <code>prova1</code> tenia <code>rw-</code> per ACL, algú fa un <code>chmod g-w</code> pensant només en el grup, i <code>prova1</code> perd l’escriptura. <code>getfacl</code> ho mostra amb <code>#effective:r--</code>.</p>
+<p>És una sortida real. Moral: quan un fitxer té ACL, cal mirar-lo amb <code>getfacl</code>, no amb <code>ls -l</code>.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="lalgorisme-de-comprovació-duna-acl" class="slide level2">
 <h2>L’algorisme de comprovació d’una ACL</h2>
@@ -433,6 +550,20 @@ Jordi Mateo Fornés
 <ul>
 <li class="fragment">Com en el model clàssic, es tria <strong>una</strong> categoria: si ets un usuari amb nom, <code>other</code> no es mira mai, encara que doni més permisos.</li>
 </ul>
+<aside class="notes">
+<p>És el mateix principi que el model clàssic, amb més categories: es tria <strong>una</strong> i només es mira aquella. Propietari, usuari amb nom, grups, <em>other</em>.</p>
+<p>Dos detalls importants. Primer, la màscara no és un pas més: és un límit que s’aplica als passos 2 i 3. Segon, <em>other</em> no queda limitat per la màscara. Això vol dir que una ACL mal configurada pot deixar un desconegut amb més permisos que un usuari amb nom; ho veureu a l’exercici 10 del full.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section></section>
 <section>
 <section id="privilegis-controlats" class="title-slide slide level1 center">
@@ -451,6 +582,21 @@ Jordi Mateo Fornés
 <li class="fragment"><code>visudo</code> comprova la sintaxi abans de desar: un error a <code>sudoers</code> pot deixar el sistema sense <code>sudo</code>.</li>
 <li class="fragment">Registre: cada ordre va al <em>journal</em> (<code>journalctl _COMM=sudo</code>). Amb <code>log_output</code>, també la sortida (<code>sudoreplay -l</code>).</li>
 </ul>
+<aside class="notes">
+<p><code>sudo</code> és la manera controlada de donar privilegis: qui, on, com a quin usuari i quines ordres. Els àlies agrupen usuaris i ordres perquè la regla es llegeixi bé.</p>
+<p>Tres bones pràctiques. Editar sempre amb <code>visudo</code>, que comprova la sintaxi: un error a <code>sudoers</code> pot deixar el sistema sense <code>sudo</code>. Fer servir fitxers a <code>/etc/sudoers.d/</code> en lloc d’editar el fitxer principal. I revisar el registre: cada ordre queda al <em>journal</em>, i amb <code>log_output</code> també la sortida.</p>
+<p><code>sudo</code> no té restriccions per hores; si cal, es fa amb el mòdul PAM <code>pam_time</code>.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="error-comú-comodins-i-programes-que-obren-una-shell" class="slide level2">
 <h2>Error comú: comodins i programes que obren una shell</h2>
@@ -464,6 +610,21 @@ Jordi Mateo Fornés
 <li class="fragment">El mateix passa amb programes que poden executar ordres: <code>less</code> (<code>!sh</code>), <code>vi</code> (<code>:!sh</code>), <code>find -exec</code>, <code>tar --checkpoint-action</code>… Una regla de <code>sudo</code> per a qualsevol d’ells és una <strong>shell de root</strong>.</li>
 <li class="fragment">Per editar fitxers protegits: <code>sudoedit</code> (edita una còpia com a usuari normal). Per a la resta: ordres concretes, sense comodins, o un script propi sense opcions.</li>
 </ul>
+<aside class="notes">
+<p>Aquesta regla sembla que només deixa llegir registres. Però el <code>*</code> de <code>sudoers</code> coincideix amb qualsevol cosa, incloses barres, <code>..</code> i espais. Les dues ordres funcionen i llegeixen <code>shadow</code> com a root: les hem comprovat.</p>
+<p>El segon problema són els programes que poden executar altres ordres. Dins de <code>less</code> o <code>vi</code>, escrivint <code>!sh</code> s’obre una shell, i si el programa s’executa amb <code>sudo</code>, és una shell de root. Passa amb molts més programes; la web GTFOBins en té una llista.</p>
+<p>Solucions: ordres concretes i sense comodins, <code>sudoedit</code> per editar fitxers (edita una còpia com a usuari normal), o un script propi que no accepti opcions.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="capabilities-privilegis-a-trossos" class="slide level2">
 <h2><em>Capabilities</em>: privilegis a trossos</h2>
@@ -506,6 +667,21 @@ Jordi Mateo Fornés
 <span id="cb10-3"><a aria-label="3"></a><span class="co"># Per a un servei de systemd, millor que setcap:</span></span>
 <span id="cb10-4"><a aria-label="4"></a><span class="co">#   [Service]  User=web  AmbientCapabilities=CAP_NET_BIND_SERVICE</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<aside class="notes">
+<p>Linux divideix els poders de root en unes 40 <em>capabilities</em>. Un programa pot tenir només la que necessita, en lloc de ser root o setuid.</p>
+<p>Exemple típic: un servidor web que ha d’escoltar al port 80. No cal que sigui root: n’hi ha prou amb <code>CAP_NET_BIND_SERVICE</code>. Amb <code>setcap ...=+ep</code> al binari, la <em>capability</em> queda activa quan s’executa. Si és un servei, és millor fer-ho a la unitat de systemd amb <code>AmbientCapabilities</code>, sense tocar el binari.</p>
+<p>Compte amb <code>CAP_SYS_ADMIN</code>: és tan àmplia que equival gairebé a root. A la unitat 5 veurem que Docker fa servir <em>capabilities</em> per retallar el root de dins dels contenidors.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="exercici-pot-o-no-pot" class="slide level2">
 <h2>Exercici: pot o no pot?</h2>
@@ -533,6 +709,19 @@ Jordi Mateo Fornés
 </ol>
 </div>
 </div>
+<aside class="notes">
+<p>Deixeu-los un parell de minuts. La primera pregunta és la trampa: <code>ana</code> és del grup <code>dev</code>, així que per a <code>a.txt</code> només compten els bits de grup (<code>---</code>); que <em>other</em> tingui <code>r--</code> no l’ajuda. La segona és la màscara. La tercera, el <em>sticky bit</em>.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="resum" class="slide level2">
 <h2>Resum</h2>

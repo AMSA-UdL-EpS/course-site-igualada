@@ -1,0 +1,2248 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Jordi Mateo Fornés">
+
+<title>Autenticació i autorització – Administració i Manteniment de Sistemes i Aplicacions</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../../">
+<link href="../../../modules/unit-04/pralabs/01-auth.html" rel="next">
+<link href="../../../modules/unit-04/theory/02-auth.html" rel="prev">
+<link href="../../../assets/logo.svg" rel="icon" type="image/svg+xml">
+<script src="../../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../../site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../../site_libs/bootstrap/bootstrap-0dc43869c7873faae5d867f14ec675b4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../../site_libs/bootstrap/bootstrap-dark-5b975124e26892d07d4795f2b16397f9.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../../site_libs/bootstrap/bootstrap-0dc43869c7873faae5d867f14ec675b4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../../index.html">
+    <span class="navbar-title">AMSA</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../../index.html"> 
+<span class="menu-text">Inici</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="https://guiadocent.udl.cat/html/2026-27_105013"> 
+<span class="menu-text">Guia docent</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/AMSA-UdL-EpS/course-site-igualada"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item">Temari</li><li class="breadcrumb-item">Unitat 4: Autenticació i Autorització</li><li class="breadcrumb-item"><a href="../../../modules/unit-04/activities/01-auth.html">Activitats</a></li><li class="breadcrumb-item"><a href="../../../modules/unit-04/activities/01-auth.html">Autenticació i autorització</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Section">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+      <a href="../../../index.html" class="sidebar-logo-link">
+      <img src="../../../assets/logo.png" alt="AMSA Logo" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="../../../assets/logo.png" alt="AMSA Logo" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
+      </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../course-info/presentation-slides.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Presentació del curs</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../course-info/contributions/contribute.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Contribueix al curs</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Temari</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Unitat 1 · Fonaments de l’Administració de Sistemes</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Fitxa de la unitat</span></a>
+  </div>
+</li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/theory/01-fonaments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 1 · Fonaments de l’Administració de Sistemes</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/activities/01-fonaments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Activitats tèoriques · Unitat 1</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/pralab/01-aws-introduction.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 1 · Laboratori de preparació i comandes bàsiques d’administració</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/pralab/02-aws-wordpress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 1 · Desplegament d’una aplicació web amb AWS</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Unitat 2 · Arrancada</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/theory/01-arrancada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 2 · Arrencada (Part 1)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/theory/02-arrancada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 2 · Arrencada (Part 2)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/theory/03-arrancada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 2 · Arrencada (Part 3)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/activities/01-systemd.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Serveis amb <code>systemd</code></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/01_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (I) · BIOS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/02_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (II) · UEFI</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/03_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (III) · De GRUB a Linux</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/04_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (IV) · Migració a LUKS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/05_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (IV) · Migració a LUKS (Part 2)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-10-label">Unitat 3 · Emmagatzematge</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-11" aria-controls="quarto-sidebar-section-11" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-11-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-11" aria-labelledby="quarto-sidebar-section-11-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/theory/01-raids.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 3 · RAIDs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/theory/02-lvm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 3 · Logical Volume Manager (LVM)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-12" aria-controls="quarto-sidebar-section-12" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-12-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-12" aria-labelledby="quarto-sidebar-section-12-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/activities/02-lvm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Gestió de volums lògics (LVM)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-13" aria-controls="quarto-sidebar-section-13" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-13-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-13" aria-labelledby="quarto-sidebar-section-13-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/pralabs/02-lvm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Emmagatzematge (II): LVM</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-14" aria-controls="quarto-sidebar-section-14" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-14-label">Unitat 4: Autenticació i Autorització</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-14" aria-labelledby="quarto-sidebar-section-14-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-15" aria-controls="quarto-sidebar-section-15" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-15-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-15" aria-labelledby="quarto-sidebar-section-15-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/theory/01-auth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Autenticació i autorització (I)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/theory/02-auth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Autenticació i autorització (II)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-16" aria-controls="quarto-sidebar-section-16" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-16-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-16" aria-labelledby="quarto-sidebar-section-16-label" class="collapse list-unstyled sidebar-section depth3 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/activities/01-auth.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Autenticació i autorització</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-17" aria-controls="quarto-sidebar-section-17" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-17-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-17" aria-labelledby="quarto-sidebar-section-17-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/pralabs/01-auth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">El senyor del sistema</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-18" aria-controls="quarto-sidebar-section-18" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-18-label">Exàmens</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-18" aria-labelledby="quarto-sidebar-section-18-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-19" aria-controls="quarto-sidebar-section-19" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-19-label">Competencials</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-19" aria-labelledby="quarto-sidebar-section-19-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../exams/practics/practic1/s1/enu.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Examen simulacre: arrencada, initramfs i systemd</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../exams/practics/practic1/s2/enu.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Simulacre 2: snapshots i restauració d’un servidor</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#convencions" id="toc-convencions" class="nav-link active" data-scroll-target="#convencions">Convencions</a></li>
+  <li><a href="#identitats-i-comptes" id="toc-identitats-i-comptes" class="nav-link" data-scroll-target="#identitats-i-comptes">Identitats i comptes</a>
+  <ul class="collapse">
+  <li><a href="#exercici-1-autenticació-o-autorització" id="toc-exercici-1-autenticació-o-autorització" class="nav-link" data-scroll-target="#exercici-1-autenticació-o-autorització">Exercici 1 · Autenticació o autorització?</a></li>
+  <li><a href="#exercici-2-credencials-dun-procés" id="toc-exercici-2-credencials-dun-procés" class="nav-link" data-scroll-target="#exercici-2-credencials-dun-procés">Exercici 2 · Credencials d’un procés</a></li>
+  <li><a href="#exercici-3-llegir-etcshadow" id="toc-exercici-3-llegir-etcshadow" class="nav-link" data-scroll-target="#exercici-3-llegir-etcshadow">Exercici 3 · Llegir <code>/etc/shadow</code></a></li>
+  <li><a href="#exercici-4-què-diu-el-camp-de-la-contrasenya" id="toc-exercici-4-què-diu-el-camp-de-la-contrasenya" class="nav-link" data-scroll-target="#exercici-4-què-diu-el-camp-de-la-contrasenya">Exercici 4 · Què diu el camp de la contrasenya?</a></li>
+  <li><a href="#exercici-5-nss" id="toc-exercici-5-nss" class="nav-link" data-scroll-target="#exercici-5-nss">Exercici 5 · NSS</a></li>
+  <li><a href="#exercici-6-desactivar-un-compte" id="toc-exercici-6-desactivar-un-compte" class="nav-link" data-scroll-target="#exercici-6-desactivar-un-compte">Exercici 6 · Desactivar un compte</a></li>
+  </ul></li>
+  <li><a href="#permisos" id="toc-permisos" class="nav-link" data-scroll-target="#permisos">Permisos</a>
+  <ul class="collapse">
+  <li><a href="#exercici-7-pot-o-no-pot" id="toc-exercici-7-pot-o-no-pot" class="nav-link" data-scroll-target="#exercici-7-pot-o-no-pot">Exercici 7 · Pot o no pot?</a></li>
+  <li><a href="#exercici-8-umask" id="toc-exercici-8-umask" class="nav-link" data-scroll-target="#exercici-8-umask">Exercici 8 · umask</a></li>
+  <li><a href="#exercici-9-modes-octals-i-simbòlics" id="toc-exercici-9-modes-octals-i-simbòlics" class="nav-link" data-scroll-target="#exercici-9-modes-octals-i-simbòlics">Exercici 9 · Modes octals i simbòlics</a></li>
+  <li><a href="#exercici-10-acl" id="toc-exercici-10-acl" class="nav-link" data-scroll-target="#exercici-10-acl">Exercici 10 · ACL</a></li>
+  </ul></li>
+  <li><a href="#privilegis" id="toc-privilegis" class="nav-link" data-scroll-target="#privilegis">Privilegis</a>
+  <ul class="collapse">
+  <li><a href="#exercici-11-avalua-aquestes-regles-de-sudo" id="toc-exercici-11-avalua-aquestes-regles-de-sudo" class="nav-link" data-scroll-target="#exercici-11-avalua-aquestes-regles-de-sudo">Exercici 11 · Avalua aquestes regles de <code>sudo</code></a></li>
+  <li><a href="#exercici-12-capabilities" id="toc-exercici-12-capabilities" class="nav-link" data-scroll-target="#exercici-12-capabilities">Exercici 12 · <em>Capabilities</em></a></li>
+  </ul></li>
+  <li><a href="#pam" id="toc-pam" class="nav-link" data-scroll-target="#pam">PAM</a>
+  <ul class="collapse">
+  <li><a href="#exercici-13-quin-grup-crida-laplicació" id="toc-exercici-13-quin-grup-crida-laplicació" class="nav-link" data-scroll-target="#exercici-13-quin-grup-crida-laplicació">Exercici 13 · Quin grup crida l’aplicació?</a></li>
+  <li><a href="#exercici-14-traça-les-piles" id="toc-exercici-14-traça-les-piles" class="nav-link" data-scroll-target="#exercici-14-traça-les-piles">Exercici 14 · Traça les piles</a></li>
+  </ul></li>
+  <li><a href="#cas-integrat" id="toc-cas-integrat" class="nav-link" data-scroll-target="#cas-integrat">Cas integrat</a>
+  <ul class="collapse">
+  <li><a href="#exercici-15-disseny" id="toc-exercici-15-disseny" class="nav-link" data-scroll-target="#exercici-15-disseny">Exercici 15 · Disseny</a></li>
+  </ul></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item">Temari</li><li class="breadcrumb-item">Unitat 4: Autenticació i Autorització</li><li class="breadcrumb-item"><a href="../../../modules/unit-04/activities/01-auth.html">Activitats</a></li><li class="breadcrumb-item"><a href="../../../modules/unit-04/activities/01-auth.html">Autenticació i autorització</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">Autenticació i autorització</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Jordi Mateo Fornés </p>
+          </div>
+  </div>
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="objectius udl-component udl-objectius" title="Objectius">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-objectius"></use></svg><span>Objectius d'Aprenentatge — Objectius</span></div>
+<ul>
+<li>Interpretar les credencials d’un procés i les bases de dades de comptes (<code>passwd</code>, <code>shadow</code>, <code>group</code>, NSS).</li>
+<li>Saber en quin estat és un compte a partir del seu hash i de les seves dates, i triar com desactivar-lo.</li>
+<li>Predir, sense executar res, si un procés pot accedir a un fitxer: permisos clàssics, directoris, bits especials, umask i ACL.</li>
+<li>Avaluar regles de <code>sudo</code> i triar <em>capabilities</em>.</li>
+<li>Traçar piles PAM i saber quin grup crida cada aplicació.</li>
+</ul>
+</div>
+<section id="convencions" class="level2">
+<h2 class="anchored" data-anchor-id="convencions">Convencions</h2>
+<div class="concepte udl-component udl-concepte" title="Usuaris dels exercicis">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-concepte"></use></svg><span>Concepte — Usuaris dels exercicis</span></div>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Usuari</th>
+<th style="text-align: left;">Grups</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;"><code>ana</code>, <code>dev</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>joan</code></td>
+<td style="text-align: left;"><code>joan</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>pere</code></td>
+<td style="text-align: left;"><code>pere</code>, <code>dev</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>maria</code></td>
+<td style="text-align: left;"><code>maria</code>, <code>dev</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>laura</code></td>
+<td style="text-align: left;"><code>laura</code>, <code>audit</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>xavi</code></td>
+<td style="text-align: left;"><code>xavi</code></td>
+</tr>
+</tbody>
+</table>
+<p>Cap d’ells és root ni té <em>capabilities</em>.</p>
+</div>
+</section>
+<section id="identitats-i-comptes" class="level1">
+<h1>Identitats i comptes</h1>
+<section id="exercici-1-autenticació-o-autorització" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-1-autenticació-o-autorització">Exercici 1 · Autenticació o autorització?</h2>
+<p>Classifica cada comprovació com a <strong>autenticació</strong> o <strong>autorització</strong>, i digues qui la fa (PAM, <code>sshd</code>, el nucli…).</p>
+<ol type="1">
+<li><code>sshd</code> comprova que la clau privada del client correspon a una línia d’<code>authorized_keys</code>.</li>
+<li><code>cat /etc/shadow</code> dona <em>Permission denied</em>.</li>
+<li><code>login</code> demana un codi TOTP després de la contrasenya.</li>
+<li><code>sudo</code> diu <em>ana is not allowed to run sudo on vm</em>.</li>
+<li><code>pam_nologin</code> impedeix entrar perquè existeix <code>/etc/nologin</code>.</li>
+</ol>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Classificació">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Classificació</span></div>
+<ol type="1">
+<li><strong>Autenticació</strong> (qui ets), feta per <code>sshd</code> (no passa per la pila <code>auth</code> de PAM).</li>
+<li><strong>Autorització</strong>, feta pel <strong>nucli</strong> a l’<code>open()</code>: el teu UID efectiu no té permís de lectura.</li>
+<li><strong>Autenticació</strong> (segon factor), feta per PAM (grup <code>auth</code>).</li>
+<li><strong>Autorització</strong>: <code>sudo</code> ja sap qui ets i consulta <code>sudoers</code> per decidir què pots fer.</li>
+<li><strong>Autorització</strong> (pots entrar <strong>ara</strong>?), feta per PAM. <code>pam_nologin</code> es pot posar a <code>auth</code> o a <code>account</code>; conceptualment és una decisió d’accés, no de identitat.</li>
+</ol>
+</div>
+</details>
+</section>
+<section id="exercici-2-credencials-dun-procés" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-2-credencials-dun-procés">Exercici 2 · Credencials d’un procés</h2>
+<p><code>ana</code> (UID 30037) executa <code>passwd</code>, que és <code>-rwsr-xr-x root root</code>. Mentre espera la contrasenya, des d’una altra terminal es mira <code>/proc/&lt;pid&gt;/status</code>:</p>
+<pre class="text"><code>Uid:    ?    ?    ?    ?</code></pre>
+<ol type="1">
+<li>Quins són els quatre valors (real, efectiu, desat, sistema de fitxers)?</li>
+<li>Per què <code>passwd</code> pot escriure <code>/etc/shadow</code> però sap quin usuari l’ha executat?</li>
+<li>Si <code>passwd</code> fes <code>seteuid(30037)</code>, podria tornar a ser root després? Per què?</li>
+</ol>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="real, efectiu, desat">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — real, efectiu, desat</span></div>
+<ol type="1">
+<li><code>Uid: 30037 0 0 0</code>. El bit setuid canvia l’efectiu (i el desat) al propietari del fitxer; el real continua sent qui l’ha executat.</li>
+<li>Els permisos es comproven amb l’UID <strong>efectiu</strong> (0); l’UID <strong>real</strong> diu qui ha llançat el programa (per això <code>passwd</code> sense arguments canvia la contrasenya d’<code>ana</code> i no la de root).</li>
+<li><strong>Sí</strong>: l’UID <strong>desat</strong> continua sent 0, i un procés pot tornar a posar com a efectiu el seu real o el seu desat. Per renunciar-hi del tot cal canviar els tres (<code>setresuid</code>).</li>
+</ol>
+</div>
+</details>
+</section>
+<section id="exercici-3-llegir-etcshadow" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-3-llegir-etcshadow">Exercici 3 · Llegir <code>/etc/shadow</code></h2>
+<pre class="text"><code>ana:$y$j9T$fVGSkvTM70kmaLLpxIE/90$...:20414:1:90:7:14:20999:</code></pre>
+<p>El dia 0 és l’1 de gener de 1970. Respon:</p>
+<ol type="1">
+<li>Quan va canviar <code>ana</code> la contrasenya per darrera vegada?</li>
+<li>Quan caduca la contrasenya? Fins quan podrà entrar canviant-la en aquell moment?</li>
+<li>Quan deixarà de funcionar el compte, encara que la contrasenya sigui vàlida?</li>
+<li>Pot canviar la contrasenya dues vegades el mateix dia?</li>
+<li>Quina ordre única deixaria aquests valors?</li>
+</ol>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Dates">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Dates</span></div>
+<ol type="1">
+<li>Dia 20414 = <strong>22/11/2025</strong>.</li>
+<li>Caduca al cap de 90 dies: dia 20504 = <strong>20/02/2026</strong>. Amb 14 dies d’inactivitat permesa, pot entrar (i se l’obligarà a canviar-la) fins al dia 20518 = <strong>06/03/2026</strong>; després, el compte queda bloquejat.</li>
+<li>Dia 20999 = <strong>30/06/2027</strong> (caducitat del <strong>compte</strong>).</li>
+<li><strong>No</strong>: el mínim és 1 dia entre canvis.</li>
+<li><code>chage -m 1 -M 90 -W 7 -I 14 -E 2027-06-30 ana</code> (el darrer canvi el posa <code>passwd</code>).</li>
+</ol>
+<p>Dates calculades amb <code>date -d "1970-01-01 +20414 days"</code>.</p>
+</div>
+</details>
+</section>
+<section id="exercici-4-què-diu-el-camp-de-la-contrasenya" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-4-què-diu-el-camp-de-la-contrasenya">Exercici 4 · Què diu el camp de la contrasenya?</h2>
+<p>Per a cada línia de <code>/etc/shadow</code> (només el principi), digues en quin estat és el compte i si cal fer alguna cosa.</p>
+<pre class="text"><code>ana:$y$j9T$...
+joan:!$y$j9T$...
+www-data:*
+pere:!
+maria::
+old:$1$Xa9...
+srv:$6$rounds=656000$...</code></pre>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Estats">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Estats</span></div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Compte</th>
+<th style="text-align: left;">Estat</th>
+<th style="text-align: left;">Acció</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;">Contrasenya amb yescrypt</td>
+<td style="text-align: left;">Cap</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>joan</code></td>
+<td style="text-align: left;"><strong>Bloquejada</strong> amb <code>passwd -l</code> (el <code>!</code> fa que cap contrasenya coincideixi)</td>
+<td style="text-align: left;">Recordeu: les claus SSH continuen funcionant</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>www-data</code></td>
+<td style="text-align: left;">No hi ha cap contrasenya possible: compte de sistema</td>
+<td style="text-align: left;">Cap (que tingui shell <code>nologin</code>)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>pere</code></td>
+<td style="text-align: left;">Mai no s’ha posat contrasenya (<code>useradd</code> sense <code>passwd</code>)</td>
+<td style="text-align: left;">Cap, si entra amb clau; si no, posar-ne una</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>maria</code></td>
+<td style="text-align: left;"><strong>Sense contrasenya</strong>: si un servei té <code>nullok</code>, s’hi entra sense escriure res</td>
+<td style="text-align: left;"><strong>Urgent</strong>: posar-ne una o bloquejar-lo</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>old</code></td>
+<td style="text-align: left;">MD5-crypt: insegur</td>
+<td style="text-align: left;">Obligar a canviar-la (<code>chage -d 0 old</code>); el nou hash serà yescrypt</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>srv</code></td>
+<td style="text-align: left;">SHA-512-crypt amb 656 000 iteracions (en lloc de 5000)</td>
+<td style="text-align: left;">Acceptable</td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+</section>
+<section id="exercici-5-nss" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-5-nss">Exercici 5 · NSS</h2>
+<p>Una màquina té <code>passwd: files sss</code> a <code>/etc/nsswitch.conf</code>. L’usuari <code>ana</code> existeix a <code>/etc/passwd</code> amb UID 1001 i també al servidor LDAP amb UID 5001.</p>
+<ol type="1">
+<li>Què retorna <code>id ana</code>? I <code>getent passwd ana</code>?</li>
+<li><code>ana</code> crea un fitxer a una carpeta NFS compartida amb altres màquines que només tenen <code>ana</code> a LDAP. Com el veuen aquestes màquines?</li>
+<li><code>grep maria /etc/passwd</code> no troba res, però <code>ssh maria@maquina</code> funciona. Com és possible, i quina ordre ho confirma?</li>
+</ol>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="L'ordre de les fonts">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — L'ordre de les fonts</span></div>
+<ol type="1">
+<li>Totes dues retornen <strong>UID 1001</strong>: es consulta primer <code>files</code>, i la primera coincidència guanya.</li>
+<li>El fitxer queda amb UID <strong>1001</strong>, i les altres màquines no hi veuran <code>ana</code> (o veuran un altre usuari amb aquest UID). Un mateix nom amb UIDs diferents en fonts diferents és un error de configuració: cal esborrar el compte local.</li>
+<li><code>maria</code> ve de LDAP (<code>sss</code>). <code>getent passwd maria</code> la troba perquè consulta totes les fonts de NSS.</li>
+</ol>
+</div>
+</details>
+</section>
+<section id="exercici-6-desactivar-un-compte" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-6-desactivar-un-compte">Exercici 6 · Desactivar un compte</h2>
+<p>Per a cada situació, tria el mètode i justifica-ho: <code>passwd -l</code>, <code>usermod -s /usr/sbin/nologin</code>, <code>chage -E 0</code>, <code>userdel -r</code>.</p>
+<ol type="1">
+<li>Un treballador marxa avui. Feia servir clau SSH. Cal conservar els seus fitxers uns mesos.</li>
+<li>Un compte de servei (<code>backup</code>) que només ha d’executar tasques de <code>cron</code>; ningú no hi ha d’entrar interactivament.</li>
+<li>Una estudiant que ha oblidat la contrasenya ha provocat massa intents; vols evitar que s’hi entri per contrasenya mentre ho resols, però continua treballant amb la seva clau.</li>
+<li>Un compte de proves creat fa un any, sense cap fitxer important.</li>
+</ol>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Mètodes">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Mètodes</span></div>
+<ol type="1">
+<li><code>chage -E 0</code> (bloqueja també les claus, perquè <code>sshd</code> executa el grup <code>account</code>), més <code>nologin</code>, retirar <code>authorized_keys</code>, revisar <code>crontab -l -u</code> i processos. <strong>No</strong> <code>userdel</code>: es volen conservar els fitxers.</li>
+<li><code>nologin</code> (i sense contrasenya, <code>*</code>). <code>chage -E 0</code> no serveix: un compte caducat tampoc no pot executar tasques de <code>cron</code>, que també passen per PAM (<code>account</code>).</li>
+<li><code>passwd -l</code>: és justament el cas en què <strong>es vol</strong> que la clau continuï funcionant.</li>
+<li><code>userdel -r</code>, després de buscar fitxers seus fora del directori (<code>find / -xdev -user prova</code>).</li>
+</ol>
+</div>
+</details>
+</section>
+</section>
+<section id="permisos" class="level1">
+<h1>Permisos</h1>
+<section id="exercici-7-pot-o-no-pot" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-7-pot-o-no-pot">Exercici 7 · Pot o no pot?</h2>
+<p>Amb aquests fitxers (i els usuaris de les convencions):</p>
+<pre class="text"><code>drwxr-x---   root  dev   /srv/p
+-rw-r--r--   joan  dev   /srv/p/a
+drwxrwx--x   root  dev   /srv/q
+-r--------   joan  joan  /srv/q/b
+-r--rw-rw-   ana   dev   /srv/q/e
+drwxrwxrwt   root  root  /srv/t
+-rw-rw-rw-   joan  joan  /srv/t/c
+d--x--x--x   root  root  /srv/x
+-rw-r--r--   root  root  /srv/x/d</code></pre>
+<p>Digues si cada acció té èxit:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;"></th>
+<th style="text-align: left;">Usuari</th>
+<th style="text-align: left;">Acció</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">a</td>
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;"><code>ls /srv/p</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">b</td>
+<td style="text-align: left;"><code>joan</code></td>
+<td style="text-align: left;"><code>cat /srv/p/a</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">c</td>
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;"><code>rm /srv/p/a</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">d</td>
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;"><code>rm -f /srv/q/b</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">e</td>
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;"><code>echo x &gt;&gt; /srv/q/e</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">f</td>
+<td style="text-align: left;"><code>pere</code></td>
+<td style="text-align: left;"><code>echo x &gt;&gt; /srv/q/e</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">g</td>
+<td style="text-align: left;"><code>joan</code></td>
+<td style="text-align: left;"><code>echo x &gt;&gt; /srv/q/e</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">h</td>
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;"><code>echo x &gt;&gt; /srv/t/c</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">i</td>
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;"><code>rm /srv/t/c</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">j</td>
+<td style="text-align: left;"><code>pere</code></td>
+<td style="text-align: left;"><code>cat /srv/x/d</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">k</td>
+<td style="text-align: left;"><code>pere</code></td>
+<td style="text-align: left;"><code>ls /srv/x</code></td>
+</tr>
+</tbody>
+</table>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Resultats">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Resultats</span></div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;"></th>
+<th style="text-align: center;">Resultat</th>
+<th style="text-align: left;">Per què</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">a</td>
+<td style="text-align: center;"><strong>Sí</strong></td>
+<td style="text-align: left;"><code>ana</code> és de <code>dev</code>: bits de grup de <code>/srv/p</code>, <code>r-x</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">b</td>
+<td style="text-align: center;"><strong>No</strong></td>
+<td style="text-align: left;">El fitxer és de <code>joan</code>, però per arribar-hi cal travessar <code>/srv/p</code>, i <code>joan</code> hi és <em>other</em> (<code>---</code>)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">c</td>
+<td style="text-align: center;"><strong>No</strong></td>
+<td style="text-align: left;">Esborrar demana <code>w</code> al directori; el grup només té <code>r-x</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">d</td>
+<td style="text-align: center;"><strong>Sí</strong></td>
+<td style="text-align: left;"><code>/srv/q</code> dona <code>rwx</code> al grup i no té <em>sticky bit</em>: es pot esborrar un fitxer d’un altre, encara que sigui de només lectura</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">e</td>
+<td style="text-align: center;"><strong>No</strong></td>
+<td style="text-align: left;"><code>ana</code> és la <strong>propietària</strong>: només compten els bits d’owner (<code>r--</code>), encara que el grup tingui <code>rw-</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">f</td>
+<td style="text-align: center;"><strong>Sí</strong></td>
+<td style="text-align: left;"><code>pere</code> és de <code>dev</code>: bits de grup (<code>rw-</code>); travessa <code>/srv/q</code> amb el grup</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">g</td>
+<td style="text-align: center;"><strong>Sí</strong></td>
+<td style="text-align: left;"><code>joan</code> és <em>other</em> (<code>rw-</code>) i travessa <code>/srv/q</code> amb la <code>x</code> d’<em>other</em></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">h</td>
+<td style="text-align: center;"><strong>Sí</strong></td>
+<td style="text-align: left;">El fitxer dona <code>rw-</code> a <em>other</em></td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">i</td>
+<td style="text-align: center;"><strong>No</strong></td>
+<td style="text-align: left;"><code>/srv/t</code> té <em>sticky bit</em> i el fitxer és de <code>joan</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">j</td>
+<td style="text-align: center;"><strong>Sí</strong></td>
+<td style="text-align: left;"><code>x</code> al directori permet travessar-lo si se sap el nom</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">k</td>
+<td style="text-align: center;"><strong>No</strong></td>
+<td style="text-align: left;">Llistar demana <code>r</code> al directori</td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+</section>
+<section id="exercici-8-umask" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-8-umask">Exercici 8 · umask</h2>
+<p>Completa la taula (permisos dels fitxers i directoris creats per un programa que demana 666 i 777):</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;">umask</th>
+<th style="text-align: center;">Fitxer</th>
+<th style="text-align: center;">Directori</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;"><code>022</code></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><code>027</code></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;"><code>007</code></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><code>033</code></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;"><code>026</code></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+</tbody>
+</table>
+<p>Quina faries servir en una carpeta compartida d’un grup? I per a un usuari que no vol que ningú vegi res seu?</p>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="mode &amp; ~umask">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — mode &amp; ~umask</span></div>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;">umask</th>
+<th style="text-align: center;">Fitxer</th>
+<th style="text-align: center;">Directori</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;"><code>022</code></td>
+<td style="text-align: center;">644</td>
+<td style="text-align: center;">755</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><code>027</code></td>
+<td style="text-align: center;">640</td>
+<td style="text-align: center;">750</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;"><code>007</code></td>
+<td style="text-align: center;">660</td>
+<td style="text-align: center;">770</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><code>033</code></td>
+<td style="text-align: center;">644</td>
+<td style="text-align: center;">744</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;"><code>026</code></td>
+<td style="text-align: center;">640</td>
+<td style="text-align: center;">751</td>
+</tr>
+</tbody>
+</table>
+<p>Restar dona el mateix en totes les files menys una: <code>666 − 033</code> = 633, però el resultat real és <strong>644</strong> (la umask vol apagar <code>x</code> a grup i <em>others</em>, que ja estaven apagats). Que la resta “funcioni” la majoria de vegades és el que fa que l’error passi desapercebut. L’única regla correcta és apagar bits.</p>
+<p>Grup: <code>002</code> (o <code>007</code> si <em>others</em> no hi ha de veure res). Privat: <code>077</code>.</p>
+</div>
+</details>
+</section>
+<section id="exercici-9-modes-octals-i-simbòlics" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-9-modes-octals-i-simbòlics">Exercici 9 · Modes octals i simbòlics</h2>
+<ol type="1">
+<li>Escriu com es veurien amb <code>ls -l</code> els modes <code>4755</code>, <code>2750</code>, <code>1777</code>, <code>1770</code>, <code>4644</code> i <code>6711</code>.</li>
+<li>Quin mode octal deixa aquesta ordre partint de <code>000</code>: <code>chmod a=rx,u+w,g+s fitxer</code>?</li>
+<li>Què vol dir la <code>S</code> majúscula de <code>-rwSr--r--</code>? I la <code>T</code> de <code>drwxrwx--T</code>?</li>
+</ol>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Conversions (comprovades amb stat)">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Conversions (comprovades amb stat)</span></div>
+<ol type="1">
+<li><table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;">Mode</th>
+<th style="text-align: left;"><code>ls -l</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">4755</td>
+<td style="text-align: left;"><code>-rwsr-xr-x</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">2750</td>
+<td style="text-align: left;"><code>-rwxr-s---</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">1777</td>
+<td style="text-align: left;"><code>-rwxrwxrwt</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">1770</td>
+<td style="text-align: left;"><code>-rwxrwx--T</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">4644</td>
+<td style="text-align: left;"><code>-rwSr--r--</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">6711</td>
+<td style="text-align: left;"><code>-rws--s--x</code></td>
+</tr>
+</tbody>
+</table></li>
+<li><strong>2755</strong> (<code>-rwxr-sr-x</code>).</li>
+<li>Majúscula = el bit especial està posat <strong>però no hi ha <code>x</code></strong> en aquella posició. <code>rwS</code>: setuid sense execució (no té cap efecte: probablement és un error). <code>--T</code>: <em>sticky</em> sense <code>x</code> per a <em>others</em>.</li>
+</ol>
+</div>
+</details>
+</section>
+<section id="exercici-10-acl" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-10-acl">Exercici 10 · ACL</h2>
+<pre class="text"><code># file: /srv/acl/inf.txt
+# owner: joan
+# group: dev
+user::rw-
+user:ana:rwx
+user:pere:r--
+group::rw-
+group:audit:r-x
+mask::r--
+other::rw-</code></pre>
+<ol type="1">
+<li>Què veu <code>ls -l</code>?</li>
+<li>Qui pot <strong>llegir</strong> i qui pot <strong>escriure</strong>: <code>joan</code>, <code>ana</code>, <code>pere</code>, <code>maria</code>, <code>laura</code>, <code>xavi</code>?</li>
+<li>Algú comenta: “és absurd, <code>xavi</code>, que no té res a veure, pot escriure i <code>ana</code>, amb <code>rwx</code>, no”. Té raó? Per què passa?</li>
+<li>Es fa <code>chmod g+w inf.txt</code>. Què canvia?</li>
+</ol>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Màscara i categories">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Màscara i categories</span></div>
+<ol type="1">
+<li><code>-rw-r--rw-+ joan dev</code>: els bits de grup mostren la <strong>màscara</strong> (<code>r--</code>) i el <code>+</code> indica que hi ha ACL.</li>
+<li><table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Usuari</th>
+<th style="text-align: left;">Entrada que s’aplica</th>
+<th style="text-align: center;">Efectiu</th>
+<th style="text-align: center;">Llegeix</th>
+<th style="text-align: center;">Escriu</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>joan</code></td>
+<td style="text-align: left;"><code>user::</code> (propietari)</td>
+<td style="text-align: center;"><code>rw-</code></td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">Sí</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;"><code>user:ana:rwx</code> ∩ màscara</td>
+<td style="text-align: center;"><code>r--</code></td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>pere</code></td>
+<td style="text-align: left;"><code>user:pere:r--</code> (és de <code>dev</code>, però l’usuari amb nom va primer)</td>
+<td style="text-align: center;"><code>r--</code></td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>maria</code></td>
+<td style="text-align: left;"><code>group::rw-</code> ∩ màscara</td>
+<td style="text-align: center;"><code>r--</code></td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>laura</code></td>
+<td style="text-align: left;"><code>group:audit:r-x</code> ∩ màscara</td>
+<td style="text-align: center;"><code>r--</code></td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">No</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>xavi</code></td>
+<td style="text-align: left;"><code>other::rw-</code> (la màscara <strong>no</strong> s’aplica a <em>other</em>)</td>
+<td style="text-align: center;"><code>rw-</code></td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;"><strong>Sí</strong></td>
+</tr>
+</tbody>
+</table></li>
+<li>El comportament és correcte, però la configuració és absurda: la màscara limita usuaris i grups amb nom i el grup propietari, però <strong>no</strong> <em>other</em>. Aquí <em>other</em> té més permisos que ningú, i això és un error de qui ha configurat el fitxer.</li>
+<li>La màscara passa a <code>rw-</code>: <code>ana</code>, <code>maria</code> i el grup <code>dev</code> poden escriure (<code>ana</code> queda <code>rw-</code>, perquè la màscara no té <code>x</code>).</li>
+</ol>
+</div>
+</details>
+</section>
+</section>
+<section id="privilegis" class="level1">
+<h1>Privilegis</h1>
+<section id="exercici-11-avalua-aquestes-regles-de-sudo" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-11-avalua-aquestes-regles-de-sudo">Exercici 11 · Avalua aquestes regles de <code>sudo</code></h2>
+<pre class="text"><code>%dev    ALL = (ALL) ALL
+ana     ALL = (root) NOPASSWD: /usr/bin/less /var/log/syslog
+joan    ALL = (root) /usr/bin/systemctl restart nginx
+pere    ALL = (root) /usr/bin/vim /etc/hosts
+laura   ALL = (www-data) /usr/bin/php /srv/app/*.php
+xavi    ALL = (ALL) NOPASSWD: ALL, !/usr/bin/su</code></pre>
+<p>Totes passen <code>visudo -c</code>. Per a cada regla, què pot fer realment l’usuari? Quines són perilloses i com les canviaries?</p>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Regles">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Regles</span></div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Regla</th>
+<th style="text-align: left;">Què permet de debò</th>
+<th style="text-align: left;">Correcció</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>%dev</code></td>
+<td style="text-align: left;">Tots els membres de <code>dev</code> (<code>ana</code>, <code>pere</code>, <code>maria</code>) són root amb la seva contrasenya</td>
+<td style="text-align: left;">Si no ha de ser així, ordres concretes</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;">Dins de <code>less</code>, <code>!sh</code> obre una <strong>shell de root</strong></td>
+<td style="text-align: left;"><code>adm</code> o <code>systemd-journal</code> per llegir registres, sense <code>sudo</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>joan</code></td>
+<td style="text-align: left;">Només reiniciar <code>nginx</code> (amb la seva contrasenya). <strong>Correcta</strong></td>
+<td style="text-align: left;">–</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>pere</code></td>
+<td style="text-align: left;">Dins de <code>vim</code>, <code>:!sh</code> → <strong>shell de root</strong>. També pot desar qualsevol fitxer (<code>:w /etc/sudoers</code>)</td>
+<td style="text-align: left;"><code>pere ALL = (root) sudoedit /etc/hosts</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>laura</code></td>
+<td style="text-align: left;">El <code>*</code> també coincideix amb <code>../</code>: <code>sudo -u www-data php /srv/app/../../home/laura/x.php</code> executa el seu codi com a <code>www-data</code></td>
+<td style="text-align: left;">Llistar els scripts concrets, o un script envoltori sense arguments</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>xavi</code></td>
+<td style="text-align: left;">Root complet: la negació no serveix de res (<code>sudo -s</code>, <code>sudo bash</code>, copiar <code>su</code> amb un altre nom…)</td>
+<td style="text-align: left;">Si no ha de ser root, no donar <code>ALL</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+</section>
+<section id="exercici-12-capabilities" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-12-capabilities">Exercici 12 · <em>Capabilities</em></h2>
+<p>Per a cada cas, digues quina <em>capability</em> cal (o si no n’hi ha cap de prou específica) i com la donaries:</p>
+<ol type="1">
+<li>Un servidor web propi, executat com a usuari <code>web</code>, ha d’escoltar al port 443.</li>
+<li>Una eina de diagnòstic ha d’enviar paquets ICMP en brut.</li>
+<li>Un script de còpies de seguretat, executat com a <code>backup</code>, ha de llegir tots els fitxers del sistema.</li>
+<li>Un programa ha de muntar sistemes de fitxers.</li>
+<li>Per què <code>setcap cap_net_bind_service=+p</code> sol no ser suficient i cal <code>+ep</code>?</li>
+</ol>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Capabilities">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Capabilities</span></div>
+<ol type="1">
+<li><code>CAP_NET_BIND_SERVICE</code>. Si és un servei: <code>AmbientCapabilities=CAP_NET_BIND_SERVICE</code> i <code>User=web</code> a la unitat de systemd. Si no, <code>setcap cap_net_bind_service=+ep</code> al binari.</li>
+<li><code>CAP_NET_RAW</code>.</li>
+<li><code>CAP_DAC_READ_SEARCH</code> (llegir i travessar qualsevol fitxer sense poder escriure’ls). Millor que <code>CAP_DAC_OVERRIDE</code>, que també permet escriure.</li>
+<li><code>CAP_SYS_ADMIN</code>: és tan àmplia que equival gairebé a root. Millor resoldre-ho sense donar-la (entrades a <code>/etc/fstab</code> amb l’opció <code>user</code>, o systemd <em>automount</em>).</li>
+<li><code>p</code> (<em>permitted</em>) només diu que el procés <strong>la pot</strong> activar; <code>e</code> (<em>effective</em>) l’activa en arrencar. La majoria de programes no saben activar <em>capabilities</em> per si sols.</li>
+</ol>
+</div>
+</details>
+</section>
+</section>
+<section id="pam" class="level1">
+<h1>PAM</h1>
+<section id="exercici-13-quin-grup-crida-laplicació" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-13-quin-grup-crida-laplicació">Exercici 13 · Quin grup crida l’aplicació?</h2>
+<p>Per a cada situació, digues quins grups de PAM (<code>auth</code>, <code>account</code>, <code>password</code>, <code>session</code>) s’executen:</p>
+<ol type="1">
+<li><code>ana</code> entra per SSH amb contrasenya.</li>
+<li><code>ana</code> entra per SSH amb clau pública (sense segon factor).</li>
+<li><code>ana</code> executa <code>passwd</code>.</li>
+<li><code>cron</code> executa una tasca d’<code>ana</code>.</li>
+<li>root fa <code>su - ana</code>.</li>
+</ol>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Grups">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Grups</span></div>
+<ol type="1">
+<li><code>auth</code>, <code>account</code>, <code>session</code> (i <code>password</code> només si la contrasenya ha caducat i se l’obliga a canviar-la).</li>
+<li><code>account</code> i <code>session</code>. La clau la comprova <code>sshd</code>; <strong>no</strong> s’executa <code>auth</code>. Per això <code>passwd -l</code> no bloqueja les claus i <code>chage -E 0</code> sí.</li>
+<li><code>auth</code> (es demana la contrasenya actual) i <code>password</code>.</li>
+<li><code>account</code> i <code>session</code> (<code>/etc/pam.d/cron</code>): no s’autentica ningú, però un compte caducat no pot executar tasques. (<code>cron</code> també crida <code>pam_setcred</code>, que fa servir les línies d’<code>auth</code> per establir credencials sense demanar res.)</li>
+<li><code>auth</code> (on <code>pam_rootok</code> fa que root no hagi d’escriure contrasenya), <code>account</code> i <code>session</code>.</li>
+</ol>
+</div>
+</details>
+</section>
+<section id="exercici-14-traça-les-piles" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-14-traça-les-piles">Exercici 14 · Traça les piles</h2>
+<p>Per a cada pila i cada intent, digues si l’autenticació té <strong>èxit</strong> o <strong>falla</strong>, i si es <strong>demana</strong> la contrasenya. La contrasenya correcta de tots és <code>Amsa-2026!</code>.</p>
+<p><strong>Pila A</strong></p>
+<pre class="text"><code>auth  requisite   pam_nologin.so
+auth  [success=1 default=ignore]  pam_succeed_if.so user ingroup dev quiet
+auth  requisite   pam_deny.so
+auth  required    pam_unix.so</code></pre>
+<p><strong>Pila B</strong></p>
+<pre class="text"><code>auth  sufficient  pam_succeed_if.so user = pere quiet
+auth  required    pam_unix.so</code></pre>
+<p><strong>Pila C</strong></p>
+<pre class="text"><code>auth  required    pam_succeed_if.so user ingroup dev quiet
+auth  sufficient  pam_succeed_if.so user = joan quiet
+auth  required    pam_unix.so</code></pre>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;"></th>
+<th style="text-align: center;">Pila</th>
+<th style="text-align: left;">Usuari</th>
+<th style="text-align: left;">Escriu</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">A</td>
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;">correcta</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">2</td>
+<td style="text-align: center;">A</td>
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;">incorrecta</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">3</td>
+<td style="text-align: center;">A</td>
+<td style="text-align: left;"><code>joan</code></td>
+<td style="text-align: left;">correcta</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">A</td>
+<td style="text-align: left;"><code>ana</code> (existeix <code>/etc/nologin</code>)</td>
+<td style="text-align: left;">correcta</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">5</td>
+<td style="text-align: center;">B</td>
+<td style="text-align: left;"><code>pere</code></td>
+<td style="text-align: left;">res</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">6</td>
+<td style="text-align: center;">B</td>
+<td style="text-align: left;"><code>joan</code></td>
+<td style="text-align: left;">correcta</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">7</td>
+<td style="text-align: center;">C</td>
+<td style="text-align: left;"><code>joan</code></td>
+<td style="text-align: left;">correcta</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">8</td>
+<td style="text-align: center;">C</td>
+<td style="text-align: left;"><code>ana</code></td>
+<td style="text-align: left;">correcta</td>
+</tr>
+</tbody>
+</table>
+<p>Quina d’aquestes piles posaries a producció?</p>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Resultats">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Resultats</span></div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;"></th>
+<th style="text-align: center;">Resultat</th>
+<th style="text-align: center;">Demana contrasenya?</th>
+<th style="text-align: left;">Per què</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">1</td>
+<td style="text-align: center;"><strong>Èxit</strong></td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: left;">És de <code>dev</code>: salta <code>pam_deny</code>; <code>pam_unix</code> correcte</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">2</td>
+<td style="text-align: center;"><strong>Falla</strong></td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: left;"><code>pam_unix</code> falla (<code>required</code>)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">3</td>
+<td style="text-align: center;"><strong>Falla</strong></td>
+<td style="text-align: center;"><strong>No</strong></td>
+<td style="text-align: left;">No és de <code>dev</code>: <code>pam_deny</code> (<code>requisite</code>) atura abans de <code>pam_unix</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">4</td>
+<td style="text-align: center;"><strong>Falla</strong></td>
+<td style="text-align: center;"><strong>No</strong></td>
+<td style="text-align: left;"><code>pam_nologin</code> (<code>requisite</code>) falla per a qualsevol usuari que no sigui root</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">5</td>
+<td style="text-align: center;"><strong>Èxit</strong></td>
+<td style="text-align: center;"><strong>No</strong></td>
+<td style="text-align: left;"><code>sufficient</code> té èxit i no hi ha cap <code>required</code> fallit abans: <code>pere</code> entra <strong>sense contrasenya</strong></td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">6</td>
+<td style="text-align: center;"><strong>Èxit</strong></td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: left;">La primera línia falla (s’ignora) i <code>pam_unix</code> és correcte</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">7</td>
+<td style="text-align: center;"><strong>Falla</strong></td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: left;">El <code>required</code> de la primera línia ha fallat: el <code>sufficient</code> de la segona no pot donar èxit; es continua fins a <code>pam_unix</code> (es demana la contrasenya) i el resultat és fallada</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">8</td>
+<td style="text-align: center;"><strong>Èxit</strong></td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: left;">És de <code>dev</code>; la segona línia falla (s’ignora); <code>pam_unix</code> correcte</td>
+</tr>
+</tbody>
+</table>
+<p>A producció: la <strong>A</strong> (només els de <code>dev</code> poden entrar, amb contrasenya). La <strong>B</strong> deixa entrar <code>pere</code> sense contrasenya. La <strong>C</strong> és confusa: la línia de <code>joan</code> no fa res útil. Fixeu-vos que la A revela als usuaris de fora de <code>dev</code> que no hi poden entrar (no se’ls demana la contrasenya); si això importa, es pot fer amb <code>required</code> i <code>pam_unix</code> abans.</p>
+</div>
+</details>
+</section>
+</section>
+<section id="cas-integrat" class="level1">
+<h1>Cas integrat</h1>
+<section id="exercici-15-disseny" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-15-disseny">Exercici 15 · Disseny</h2>
+<p>Un grup de recerca té un servidor Debian. Requisits:</p>
+<ul>
+<li>Els investigadors (<code>ana</code>, <code>pere</code>, <code>maria</code>) han de poder crear i modificar fitxers a <code>/srv/projecte</code>, i tots els fitxers nous han de ser editables per tots ells.</li>
+<li><code>laura</code> (auditoria) ha de poder <strong>llegir</strong> tot <code>/srv/projecte</code>, però no modificar res.</li>
+<li>Ningú més no hi ha de veure res.</li>
+<li><code>joan</code> gestiona el servidor web: ha de poder reiniciar i recarregar <code>nginx</code>, i editar <code>/etc/nginx/sites-available/projecte</code>.</li>
+<li>Qui s’equivoqui 5 vegades amb la contrasenya per SSH ha de quedar bloquejat 15 minuts.</li>
+<li>Quan algú marxa del grup, s’ha de poder tallar tot l’accés en una ordre.</li>
+</ul>
+<p>Escriu les ordres i configuracions.</p>
+<details>
+<summary>
+<strong>Solució</strong>
+</summary>
+<div class="solucio udl-component udl-solucio" title="Una proposta">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-solucio"></use></svg><span>Solució — Una proposta</span></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Carpeta del grup: setgid perquè els fitxers siguin de dev; ACL per a laura i per als fitxers nous</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> install <span class="at">-d</span> <span class="at">-o</span> root <span class="at">-g</span> dev <span class="at">-m</span> 2770 /srv/projecte</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> setfacl <span class="at">-m</span> g:audit:rX /srv/projecte</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> setfacl <span class="at">-d</span> <span class="at">-m</span> g:dev:rwX,g:audit:rX,o::- /srv/projecte</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code># /etc/sudoers.d/joan-nginx   (visudo -f)
+joan ALL = (root) /usr/bin/systemctl restart nginx, /usr/bin/systemctl reload nginx
+joan ALL = (root) sudoedit /etc/nginx/sites-available/projecte</code></pre>
+<pre class="text"><code># /etc/security/faillock.conf
+deny = 5
+unlock_time = 900
+# i les línies de pam_faillock (preauth / authfail / authsucc) a /etc/pam.d/common-auth,
+# més "account required pam_faillock.so" a common-account</code></pre>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Baixa</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sudo</span> chage <span class="at">-E</span> 0 usuari           <span class="co"># bloqueja contrasenya i claus SSH</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</details>
+
+
+</section>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/igualada\.amsa\.udl\.cat");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../../modules/unit-04/theory/02-auth.html" class="pagination-link" aria-label="Autenticació i autorització (II)">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Autenticació i autorització (II)</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../../modules/unit-04/pralabs/01-auth.html" class="pagination-link" aria-label="El senyor del sistema">
+        <span class="nav-page-text">El senyor del sistema</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

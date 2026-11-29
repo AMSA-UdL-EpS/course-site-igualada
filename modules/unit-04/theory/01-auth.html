@@ -227,6 +227,19 @@ Jordi Mateo Fornés
 <li class="fragment">Llegir una pila <strong>PAM</strong> i predir-ne el resultat, i saber com hi encaixa SSH.</li>
 </ul>
 </div>
+<aside class="notes">
+<p>Avui responem dues preguntes: com sap el sistema <strong>qui</strong> ets, i on es guarda la informació dels comptes. La setmana vinent veurem <strong>què</strong> pots fer un cop dins. Tot el que es mostra aquí es practica al PRALAB.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section>
 <section id="identitats" class="title-slide slide level1 center">
@@ -274,6 +287,20 @@ Jordi Mateo Fornés
 <ul>
 <li class="fragment">Després d’autenticar-te, el sistema no recorda <strong>com</strong> ho has fet: només et queda un procés amb un UID. Tota l’autorització posterior es basa en aquest número.</li>
 </ul>
+<aside class="notes">
+<p>Són dues preguntes diferents que sovint es confonen. L’autenticació es fa <strong>una vegada</strong>, en entrar, i la fa PAM (o <code>sshd</code> amb una clau). L’autorització es fa a <strong>cada</strong> accés i la fa el nucli.</p>
+<p>La idea clau és l’última línia: un cop autenticat, el nucli només veu un <strong>número</strong> (el UID). No sap si has entrat amb contrasenya, clau o 2FA. Exemple: <code>sshd</code> t’autentica, crea un procés amb el teu UID i executa la shell; a partir d’aquí, només compta aquest número.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="les-credencials-dun-procés" class="slide level2">
 <h2>Les credencials d’un procés</h2>
@@ -293,6 +320,21 @@ Jordi Mateo Fornés
 <div class="fragment">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a aria-label="1"></a><span class="fu">grep</span> <span class="at">-E</span> <span class="st">'^(Uid|Gid|Groups)'</span> /proc/self/status     <span class="co"># real, efectiu, desat, fs</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<aside class="notes">
+<p><strong>Temps: 3’.</strong> Cada procés porta les seves credencials. Els permisos es comproven amb l’UID <strong>efectiu</strong>, no amb el real.</p>
+<p>Exemple: quan executes <code>passwd</code>, el fitxer té el bit setuid i és de root. El real continua sent tu (per això sap de qui ha de canviar la contrasenya) i l’efectiu passa a 0 (per això pot escriure <code>/etc/shadow</code>). El desat guarda el 0 perquè el programa pugui baixar privilegis i tornar-los a pujar.</p>
+<p>Feu la demo: <code>grep Uid /proc/self/status</code> mostra quatre columnes: real, efectiu, desat i de sistema de fitxers. En una shell normal són iguals. Les <em>capabilities</em> de l’estructura les veurem a la sessió 2.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="tipus-de-comptes" class="slide level2">
 <h2>Tipus de comptes</h2>
@@ -339,6 +381,21 @@ Jordi Mateo Fornés
 <div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-errorcomu"></use></svg><span>Error Comú — Per què no fer servir root directament?</span></div>
 <p>Perquè el registre només diu <strong>root</strong> ha fet això: es <strong>perd</strong> qui ho ha fet. Amb <code>sudo</code>, cada ordre queda associada a la persona.</p>
 </div>
+<aside class="notes">
+<p>Els UID es reparteixen per convenció. root és el 0. Els comptes de sistema (de 1 a 999) són per a serveis: no tenen contrasenya ni shell interactiva. Les persones comencen a 1000. <code>nobody</code> (65534) és el compte sense privilegis.</p>
+<p>L’error comú és important: si tothom entra com a root, el registre només diu “root ha fet això” i perdem <strong>qui</strong> ho ha fet. Amb <code>sudo</code>, cada ordre queda associada a la persona.</p>
+<p>Si algú fa servir <code>awk -F: '$3 &gt;= 1000' /etc/passwd</code> per llistar persones, recordeu que també surt <code>nobody</code>.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section></section>
 <section>
 <section id="les-bases-de-dades-de-comptes" class="title-slide slide level1 center">
@@ -358,6 +415,21 @@ Jordi Mateo Fornés
 <li class="fragment">Grup <strong>primari</strong>: el GID de <code>passwd</code> (un). Grups <strong>secundaris</strong>: on apareix l’usuari a <code>group</code> (molts).</li>
 <li class="fragment">Els canvis de grups secundaris <strong>no afecten els processos que ja s’executen</strong>: cal tornar a iniciar sessió (o <code>newgrp</code>).</li>
 </ul>
+<aside class="notes">
+<p><code>passwd</code> té set camps separats per dos punts. La <code>x</code> vol dir que el hash és a <code>shadow</code>: <code>passwd</code> l’ha de poder llegir tothom, perquè <code>ls -l</code> hi tradueix els UID a noms.</p>
+<p>Distingiu grup primari (el GID de <code>passwd</code>, només un) i secundaris (on apareix l’usuari a <code>group</code>, tants com calgui).</p>
+<p>L’últim punt és la consulta més freqüent a la pràctica: “he afegit l’usuari al grup i encara no pot”. Els grups formen part de les credencials del procés i es fixen en iniciar sessió. Cal tornar a entrar o fer <code>newgrp</code>.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="on-es-busquen-els-usuaris-nss" class="slide level2">
 <h2>On es busquen els usuaris: NSS</h2>
@@ -378,6 +450,21 @@ Jordi Mateo Fornés
 <div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-examtip"></use></svg><span>Pista d'Examen — Fes servir getent, no grep</span></div>
 <p><code>grep ana /etc/passwd</code> només mira els fitxers locals. <code>getent passwd ana</code> mira totes les fonts configurades.</p>
 </div>
+<aside class="notes">
+<p>Els programes no obren <code>/etc/passwd</code>: criden <code>getpwnam()</code>, i la biblioteca consulta les fonts de <code>nsswitch.conf</code> per ordre. La primera que respon guanya.</p>
+<p>Per això, amb LDAP, un usuari pot no existir a <code>/etc/passwd</code> i funcionar igualment. <code>grep</code> només mira el fitxer local; <code>getent</code> pregunta com ho faria qualsevol programa.</p>
+<p>Deixeu clara la divisió: NSS diu <strong>qui existeix</strong>; PAM (al final de la sessió) diu <strong>com s’autentica</strong>. Per al laboratori de LDAP caldrà configurar totes dues coses.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="etcshadow" class="slide level2">
 <h2><code>/etc/shadow</code></h2>
@@ -427,6 +514,21 @@ Jordi Mateo Fornés
 <ul>
 <li class="fragment">Permisos a Debian: <code>-rw-r----- root shadow</code>. Només root i el grup <code>shadow</code> (programes com <code>unix_chkpwd</code>) el poden llegir.</li>
 </ul>
+<aside class="notes">
+<p><code>shadow</code> té nou camps. Les dates es compten en dies des de l’1 de gener de 1970: 20414 és el 22 de novembre de 2025. L’últim camp està reservat.</p>
+<p>Distingiu dues caducitats: la de la <strong>contrasenya</strong> (max, avís i inactiu: has de canviar-la) i la del <strong>compte</strong> (camp caducitat: no pots entrar de cap manera, encara que la contrasenya sigui bona).</p>
+<p>Permisos: a Debian és 640 i grup <code>shadow</code>, perquè <code>unix_chkpwd</code> el pugui llegir per comprovar contrasenyes sense ser root. No és 600.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="com-es-guarda-una-contrasenya" class="slide level2">
 <h2>Com es guarda una contrasenya</h2>
@@ -468,6 +570,21 @@ Jordi Mateo Fornés
 </tbody>
 </table>
 </div>
+<aside class="notes">
+<p>No es xifra: un hash no es pot desfer. Per comprovar una contrasenya es calcula el hash del que escriu l’usuari i es compara.</p>
+<p>La sal fa que dues persones amb la mateixa contrasenya tinguin hashos diferents, i que no serveixin taules precalculades. El cost fa que cada intent sigui lent: per a un usuari no es nota, però un atacant que en prova milions per segon sí que ho nota.</p>
+<p>El prefix diu l’algorisme. Si veieu <code>$1$</code>, és MD5: cal obligar a canviar-la. Debian fa servir yescrypt (<code>$y$</code>), que a més de lent necessita molta memòria i encareix els atacs amb GPU.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="on-es-tria-lalgorisme" class="slide level2">
 <h2>On es tria l’algorisme</h2>
@@ -479,6 +596,21 @@ Jordi Mateo Fornés
 <li class="fragment">Hi ha <strong>dos llocs</strong>, i guanya el que faci servir el programa: <code>passwd</code> i <code>chpasswd</code> passen per <strong>PAM</strong> (<code>yescrypt</code>); <code>login.defs</code> només s’aplica als programes que no fan servir PAM.</li>
 <li class="fragment">Canviar l’algorisme no canvia els hashos existents: s’apliquen la propera vegada que l’usuari canviï la contrasenya.</li>
 </ul>
+<aside class="notes">
+<p>Feu la demo: <code>login.defs</code> diu SHA512, però el hash que es crea comença per <code>$y$</code>. La configuració que mana és la de PAM (<code>pam_unix ... yescrypt</code>), perquè <code>passwd</code> i <code>chpasswd</code> passen per PAM. <code>login.defs</code> només s’aplica als programes que no la fan servir.</p>
+<p>La lliçó d’administració: no n’hi ha prou amb llegir un fitxer de configuració; cal comprovar el resultat.</p>
+<p>Canviar l’algorisme no toca els hashos que ja existeixen: s’actualitzen quan cada usuari canvia la contrasenya.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="desactivar-un-compte-de-debò" class="slide level2">
 <h2>Desactivar un compte de debò</h2>
@@ -522,6 +654,21 @@ Jordi Mateo Fornés
 <li class="fragment">La pàgina de manual de <code>passwd</code> ho diu: <code>-l</code> no desactiva el compte; l’usuari pot continuar entrant amb una clau SSH.</li>
 <li class="fragment">Per a algú que marxa: <code>chage -E 0</code> + <code>nologin</code> + revisar <code>~/.ssh/authorized_keys</code>, <code>crontab -l -u</code> i els processos que tingui en marxa.</li>
 </ul>
+<aside class="notes">
+<p>És l’error d’administració més freqüent d’aquesta unitat. <code>passwd -l</code> només posa un <code>!</code> davant del hash: cap contrasenya no hi coincidirà, però una clau SSH no fa servir la contrasenya, i l’usuari continua entrant.</p>
+<p><code>nologin</code> impedeix executar ordres, però encara permet obrir túnels amb <code>ssh -N -L</code>: pot fer servir la màquina per arribar a altres serveis de la xarxa.</p>
+<p><code>chage -E 0</code> fa caducar el <strong>compte</strong>. <code>sshd</code> comprova el compte també quan s’entra amb clau, i per això sí que el bloqueja. Ho hem comprovat amb un servidor SSH real, i ho fareu al PRALAB. El motiu tècnic el veurem d’aquí a dues diapositives, amb els grups de PAM.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section></section>
 <section>
 <section id="què-és-pam" class="title-slide slide level1 center">
@@ -559,6 +706,21 @@ Jordi Mateo Fornés
 <div class="fragment">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode numberSource bash number-lines code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a aria-label="1"></a><span class="fu">ldd</span> /usr/sbin/sshd <span class="kw">|</span> <span class="fu">grep</span> libpam        <span class="co"># sshd fa servir PAM</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<aside class="notes">
+<p>AM separa les aplicacions dels mètodes d’autenticació. <code>sshd</code>, <code>login</code> o <code>sudo</code> no saben com es comprova una contrasenya: criden PAM, i PAM llegeix el fitxer del servei a <code>/etc/pam.d/</code> i executa els mòduls que hi diu.</p>
+<p>L’avantatge: passar de contrasenyes locals a LDAP, o afegir un segon factor, és editar un fitxer de text, sense recompilar res.</p>
+<p>Recordeu la diapositiva de NSS: PAM no diu quins usuaris existeixen. <code>ldd /usr/sbin/sshd | grep libpam</code> demostra que <code>sshd</code> fa servir PAM.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="els-quatre-grups-i-quan-es-criden" class="slide level2">
 <h2>Els quatre grups i quan es criden</h2>
@@ -608,6 +770,21 @@ Jordi Mateo Fornés
 <li class="fragment"><strong>No</strong> és una seqüència fixa: l’aplicació crida el grup que necessita. <code>password</code> només s’executa quan es canvia la contrasenya.</li>
 <li class="fragment"><strong>SSH amb clau</strong>: <code>sshd</code> comprova la clau ell mateix i <strong>no</strong> executa <code>auth</code>, però sí <code>account</code> i <code>session</code>. Per això <code>chage -E 0</code> (que comprova <code>account</code>) bloqueja les claus i <code>passwd -l</code> no.</li>
 </ul>
+<aside class="notes">
+<p>Cada grup correspon a una funció que crida l’aplicació, i l’aplicació només crida la que necessita. No és una seqüència fixa: el grup <code>password</code> només s’executa quan es canvia la contrasenya.</p>
+<p><code>auth</code> comprova la identitat. <code>account</code> decideix si pots entrar <strong>ara</strong> (compte caducat, horari, origen). <code>session</code> prepara la sessió (límits, directori, variables).</p>
+<p>Aquí hi ha l’explicació de la diapositiva de desactivar comptes: quan s’entra amb clau, <code>sshd</code> comprova la clau ell mateix i salta el grup <code>auth</code>, però continua executant <code>account</code>. <code>passwd -l</code> afecta la contrasenya (que es comprova a <code>auth</code>), i <code>chage -E 0</code> afecta el compte (que es comprova a <code>account</code>).</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="les-paraules-clau" class="slide level2">
 <h2>Les paraules clau</h2>
@@ -651,6 +828,21 @@ Jordi Mateo Fornés
 <div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-concepte"></use></svg><span>Concepte — Per què required continua després de fallar?</span></div>
 <p>Perquè l’usuari <strong>no sàpiga quin mòdul ha fallat</strong>: es demana la contrasenya i el segon factor encara que el nom d’usuari no existeixi. <code>requisite</code> atura de seguida, i això pot revelar informació (per exemple, que l’usuari no existeix, perquè no es demana cap contrasenya).</p>
 </div>
+<aside class="notes">
+<p>Els mòduls s’executen de dalt a baix, i la paraula clau decideix què fa el resultat de cada un.</p>
+<p><code>required</code> és el més habitual: si falla, la pila continua però el resultat final ja serà fallada. <code>requisite</code> atura de seguida. <code>sufficient</code> acaba amb èxit si res abans no ha fallat. <code>optional</code> gairebé mai no decideix res.</p>
+<p>Insistiu en el requadre: <code>required</code> continua per <strong>no donar pistes</strong>. L’usuari no sap si ha fallat el nom, la contrasenya o el segon factor. <code>requisite</code> atura abans, i això es pot notar: si no es demana la contrasenya, l’atacant sap que ha fallat alguna condició prèvia. És al revés del que deien alguns materials antics.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="la-pila-real-de-debian" class="slide level2">
 <h2>La pila real de Debian</h2>
@@ -659,12 +851,27 @@ Jordi Mateo Fornés
 <span id="cb9-3"><a aria-label="3"></a>auth  requisite                   pam_deny.so</span>
 <span id="cb9-4"><a aria-label="4"></a>auth  required                    pam_permit.so</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <ul>
-<li class="fragment">La sintaxi <code>[valor=acció]</code> és la forma completa del control: <code>success=1</code> vol dir s<strong>i té èxit, salta 1 línia</strong>; <code>default=ignore</code>, <em>en qualsevol altre cas, no compta</em>.</li>
+<li class="fragment">La sintaxi <code>[valor=acció]</code> és la forma completa del control: <code>success=1</code> vol dir <strong>si té èxit, salta 1 línia</strong>; <code>default=ignore</code>, <em>en qualsevol altre cas, no compta</em>.</li>
 <li class="fragment">Contrasenya correcta → <code>success=1</code>: <strong>salta</strong> <code>pam_deny</code> → <code>pam_permit</code> → <strong>èxit</strong>.</li>
 <li class="fragment">Contrasenya incorrecta → <code>ignore</code> → <code>pam_deny</code> (<code>requisite</code>) → <strong>fallada immediata</strong>.</li>
 <li class="fragment">Per què tan complicat? Perquè <code>pam-auth-update</code> hi pot afegir mòduls (LDAP, 2FA) incrementant el salt (<code>success=2</code>…), i qualsevol camí que no salti acaba a <code>pam_deny</code>.</li>
 <li class="fragment"><code>/etc/pam.d/sshd</code>, <code>sudo</code>, <code>login</code>… només fan <code>@include common-auth</code> (i <code>common-account</code>, <code>common-session</code>, <code>common-password</code>).</li>
 </ul>
+<aside class="notes">
+<p>Aquesta és la pila que fan servir tots els serveis de Debian a través de <code>@include common-auth</code>. Llegiu-la amb ells línia a línia.</p>
+<p>La sintaxi entre claudàtors és la forma completa de les paraules clau. <code>success=1</code> vol dir: si té èxit, salta una línia. Amb la contrasenya bona, es salta <code>pam_deny</code> i s’arriba a <code>pam_permit</code>: èxit. Amb la contrasenya dolenta, no es salta res, i <code>pam_deny</code> (<code>requisite</code>) fa fallar la pila.</p>
+<p>Per què no posar simplement <code>required pam_unix.so</code>? Perquè <code>pam-auth-update</code> hi pot afegir mòduls (LDAP, 2FA) canviant el salt, i qualsevol camí que no salti acaba sempre a <code>pam_deny</code>. Si es copia la pila sense el salt, <code>pam_deny</code> s’executa sempre i ningú no pot entrar.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="ssh-i-pam" class="slide level2">
 <h2>SSH i PAM</h2>
@@ -682,6 +889,21 @@ Jordi Mateo Fornés
 <div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-errorcomu"></use></svg><span>Error Comú — Un segon factor que no s'exigeix</span></div>
 <p>Amb <code>auth [success=done new_authtok_reqd=done default=ignore] pam_google_authenticator.so</code> <strong>després</strong> de <code>@include common-auth</code>, un codi <strong>incorrecte</strong> s’ignora i, si la contrasenya era bona, s’entra igualment. La línia correcta és <code>auth required pam_google_authenticator.so</code>.</p>
 </div>
+<aside class="notes">
+<p>Aquesta és la configuració per demanar clau <strong>i</strong> codi TOTP. <code>AuthenticationMethods publickey,keyboard-interactive</code> vol dir: primer la clau (la comprova <code>sshd</code>) i després el diàleg interactiu, que executa la pila <code>auth</code> de PAM i demana el que demanin els mòduls.</p>
+<p><code>ChallengeResponseAuthentication</code> és el nom antic: el trobareu en molts tutorials. I <code>nullok</code> deixa entrar comptes sense contrasenya: no el poseu mai a la pila de SSH.</p>
+<p>L’error comú és real: és la línia que es feia servir a l’activitat de 2FA de l’any passat. Amb <code>default=ignore</code>, un codi erroni no compta, i si la contrasenya era bona, s’entra igualment. Ho hem comprovat: contrasenya correcta i codi <code>000000</code> donen èxit. La línia correcta és <code>auth required pam_google_authenticator.so</code>. Al PRALAB ho comprovareu vosaltres.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 </section>
 <section id="resum" class="slide level2">
 <h2>Resum</h2>
