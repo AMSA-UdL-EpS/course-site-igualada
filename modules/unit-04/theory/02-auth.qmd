@@ -30,6 +30,11 @@ editor: visual
 -   Escriure regles de `sudo` segures, i substituir setuid per ***capabilities***.
 :::
 
+::: notes
+A la sessió anterior hem vist com un procés obté un UID. Avui: què pot fer amb aquest UID. Tot el que veurem ho comprova el nucli a cada `open()`, `execve()` o `unlink()`.
+:::
+
+
 # El model clàssic
 
 ## Com decideix el nucli
@@ -46,6 +51,14 @@ El nucli tria **una sola** categoria, en aquest ordre, i **només mira aquella**
 
 -   Conseqüència sorprenent: si `chmod 077 f` i ets el propietari, **no** hi pots accedir, encara que *others* sí.
 -   root (més exactament, `CAP_DAC_OVERRIDE`) se salta les comprovacions de lectura i escriptura.
+
+::: notes
+L'algorisme és el que cal entendre bé. El nucli no suma permisos: mira **una sola** categoria. Si ets el propietari, només compten els bits d'owner. Si no ho ets però ets del grup, només compten els de grup. Si no, els d'*other*.
+
+D'aquí ve la conseqüència sorprenent: amb `chmod 077 f`, el propietari no pot llegir el seu fitxer encara que tothom altre sí. El mateix passa amb el grup: si ets del grup i el grup té `---`, no et serveix de res que *other* tingui `r--`.
+
+root se salta les comprovacions de lectura i escriptura gràcies a una *capability*, `CAP_DAC_OVERRIDE`; ho reprenem al final de la sessió.
+:::
 
 
 ## Permisos en directoris
@@ -69,6 +82,15 @@ chmod -R u=rwX,g=rX,o= projecte/    # X: x només als directoris (i als fitxers 
 ```
 :::
 
+::: notes
+Un directori és una llista de noms, i els bits volen dir una altra cosa. `r` és llistar els noms. `x` és travessar: entrar a un fitxer del qual ja saps el nom. `w` és crear, esborrar o reanomenar entrades.
+
+Dos exemples per a la pissarra. Amb `711`, `ls` falla, però `cat dir/secret` funciona si saps que existeix. I esborrar un fitxer depèn del **directori**, no del fitxer: amb `w` al directori pots esborrar fitxers d'altres, encara que siguin de només lectura (si no hi ha *sticky bit*).
+
+La `X` majúscula de `chmod` posa execució només als directoris (i als fitxers que ja eren executables). `chmod -R 750` posaria `x` també a tots els documents.
+:::
+
+
 ## umask: una màscara, no una resta
 
 -   Els programes creen fitxers amb un mode sol·licitat (normalment `666` per a fitxers, `777` per a directoris). El nucli **apaga** els bits que hi ha a la umask:
@@ -88,6 +110,15 @@ $$\text{mode final} = \text{mode sol·licitat} \;\&\; \lnot\,\text{umask}$$
 
 -   La resta només funciona per casualitat quan cap bit de la umask cau en un bit que ja era 0.
 
+::: notes
+Els programes demanen un mode (666 per a fitxers, 777 per a directoris) i el nucli **apaga** els bits que hi ha a la umask. És una operació de bits, no una resta.
+
+La majoria de vegades la resta dona el mateix, i per això l'error passa desapercebut. El cas que ho demostra és `033`: la resta donaria 633, però el resultat real és 644. La umask vol apagar `x` a grup i a *others*, i en un fitxer de 666 ja estaven apagats.
+
+`002` és la de les carpetes de grup (el grup pot escriure); `077`, la de qui no vol que ningú vegi res seu.
+:::
+
+
 ## Bits especials
 
 ::: nonincremental
@@ -105,6 +136,15 @@ find / -xdev -perm -4000 -type f 2>/dev/null           # auditar setuid: compare
 ```
 :::
 
+::: notes
+Tres bits més. setuid: el programa s'executa amb l'UID efectiu del propietari; és el cas de `passwd` que vam veure a la sessió anterior. setgid en un directori: els fitxers nous hereten el grup del directori, i és la base de les carpetes compartides. *Sticky bit*: en un directori on tothom pot escriure, com `/tmp`, només el propietari d'un fitxer el pot esborrar.
+
+L'ordre `install -d` crea la carpeta amb grup, permisos i setgid d'un sol cop. Combinada amb `umask 002`, és la manera clàssica de fer una carpeta de grup.
+
+Els executables setuid de root són un vector d'atac: el `find` amb `-perm -4000` els llista, i cal comparar-los amb una llista coneguda.
+:::
+
+
 ## Error comú: setuid en scripts
 
 ::: {.errorcomu title="Linux ignora el bit setuid als scripts"}
@@ -118,6 +158,15 @@ El nucli no aplica setuid als fitxers amb `#!`: entre l'`execve()` i el moment e
 :::
 
 -   I si funcionés, seria pitjor: un script setuid de root és una shell de root per a qui pugui manipular-ne l'entorn (`PATH`, `IFS`...).
+
+::: notes
+Molts tutorials diuen que es pot posar setuid a un script per executar-lo com a root. A Linux no funciona: el nucli ignora el bit en fitxers que comencen per `#!`. Ho hem comprovat: el script continua mostrant l'UID de l'usuari.
+
+El motiu és de seguretat: entre que el nucli llegeix la primera línia i l'intèrpret obre el fitxer, un atacant podria canviar-lo. I encara que funcionés, seria perillós: l'usuari controla l'entorn (`PATH`, variables) amb què s'executa la shell.
+
+Per donar privilegis a un script, la solució és una regla de `sudo` per a aquell script concret.
+:::
+
 
 # ACL
 
@@ -135,6 +184,13 @@ setfacl -b dades.txt                  # treure totes les ACL
 setfacl -d -m g:devops:rwX /srv/projecte   # ACL per defecte: l'hereten els fitxers nous
 ```
 :::
+
+::: notes
+El model de propietari, grup i altres no pot expressar "alice llegeix, bob escriu, charlie res" sense crear un grup per a cada combinació. Les ACL permeten afegir entrades per a usuaris i grups concrets.
+
+Mostreu les ordres bàsiques: `setfacl -m` afegeix, `-x` treu una entrada, `-b` les treu totes, i `-d` defineix l'ACL **per defecte** d'un directori, que hereten els fitxers nous. El `+` al final dels permisos de `ls -l` és l'únic avís que hi ha ACL: si no el mireu, no sabreu per què algú pot o no pot accedir.
+:::
+
 
 ## La màscara
 
@@ -154,6 +210,15 @@ other::r--
 ```
 :::
 
+::: notes
+La màscara és el límit màxim per a tot el que no és el propietari ni *other*: usuaris amb nom, grups amb nom i el grup propietari.
+
+El comportament que més sorprèn: quan hi ha ACL, els bits de grup de `ls -l` són la **màscara**, i `chmod g-w` canvia la màscara. Aquí `prova1` tenia `rw-` per ACL, algú fa un `chmod g-w` pensant només en el grup, i `prova1` perd l'escriptura. `getfacl` ho mostra amb `#effective:r--`.
+
+És una sortida real. Moral: quan un fitxer té ACL, cal mirar-lo amb `getfacl`, no amb `ls -l`.
+:::
+
+
 ## L'algorisme de comprovació d'una ACL
 
 1.  El procés és el **propietari** → entrada `user::`.
@@ -162,6 +227,13 @@ other::r--
 4.  Si no → entrada `other::`.
 
 -   Com en el model clàssic, es tria **una** categoria: si ets un usuari amb nom, `other` no es mira mai, encara que doni més permisos.
+
+::: notes
+És el mateix principi que el model clàssic, amb més categories: es tria **una** i només es mira aquella. Propietari, usuari amb nom, grups, *other*.
+
+Dos detalls importants. Primer, la màscara no és un pas més: és un límit que s'aplica als passos 2 i 3. Segon, *other* no queda limitat per la màscara. Això vol dir que una ACL mal configurada pot deixar un desconegut amb més permisos que un usuari amb nom; ho veureu a l'exercici 10 del full.
+:::
+
 
 # Privilegis controlats
 
@@ -179,6 +251,15 @@ Defaults    log_output
 -   `visudo` comprova la sintaxi abans de desar: un error a `sudoers` pot deixar el sistema sense `sudo`.
 -   Registre: cada ordre va al *journal* (`journalctl _COMM=sudo`). Amb `log_output`, també la sortida (`sudoreplay -l`).
 
+::: notes
+`sudo` és la manera controlada de donar privilegis: qui, on, com a quin usuari i quines ordres. Els àlies agrupen usuaris i ordres perquè la regla es llegeixi bé.
+
+Tres bones pràctiques. Editar sempre amb `visudo`, que comprova la sintaxi: un error a `sudoers` pot deixar el sistema sense `sudo`. Fer servir fitxers a `/etc/sudoers.d/` en lloc d'editar el fitxer principal. I revisar el registre: cada ordre queda al *journal*, i amb `log_output` també la sortida.
+
+`sudo` no té restriccions per hores; si cal, es fa amb el mòdul PAM `pam_time`.
+:::
+
+
 ## Error comú: comodins i programes que obren una shell
 
 ::: {.errorcomu title="Una regla que sembla segura"}
@@ -193,6 +274,15 @@ $ sudo cat /var/log/x /etc/gshadow         # funciona: * també coincideix amb e
 
 -   El mateix passa amb programes que poden executar ordres: `less` (`!sh`), `vi` (`:!sh`), `find -exec`, `tar --checkpoint-action`... Una regla de `sudo` per a qualsevol d'ells és una **shell de root**.
 -   Per editar fitxers protegits: `sudoedit` (edita una còpia com a usuari normal). Per a la resta: ordres concretes, sense comodins, o un script propi sense opcions.
+
+::: notes
+Aquesta regla sembla que només deixa llegir registres. Però el `*` de `sudoers` coincideix amb qualsevol cosa, incloses barres, `..` i espais. Les dues ordres funcionen i llegeixen `shadow` com a root: les hem comprovat.
+
+El segon problema són els programes que poden executar altres ordres. Dins de `less` o `vi`, escrivint `!sh` s'obre una shell, i si el programa s'executa amb `sudo`, és una shell de root. Passa amb molts més programes; la web GTFOBins en té una llista.
+
+Solucions: ordres concretes i sense comodins, `sudoedit` per editar fitxers (edita una còpia com a usuari normal), o un script propi que no accepti opcions.
+:::
+
 
 ## *Capabilities*: privilegis a trossos
 
@@ -214,6 +304,15 @@ getcap /usr/local/bin/servidor
 #   [Service]  User=web  AmbientCapabilities=CAP_NET_BIND_SERVICE
 ```
 :::
+
+::: notes
+Linux divideix els poders de root en unes 40 *capabilities*. Un programa pot tenir només la que necessita, en lloc de ser root o setuid.
+
+Exemple típic: un servidor web que ha d'escoltar al port 80. No cal que sigui root: n'hi ha prou amb `CAP_NET_BIND_SERVICE`. Amb `setcap ...=+ep` al binari, la *capability* queda activa quan s'executa. Si és un servei, és millor fer-ho a la unitat de systemd amb `AmbientCapabilities`, sense tocar el binari.
+
+Compte amb `CAP_SYS_ADMIN`: és tan àmplia que equival gairebé a root. A la unitat 5 veurem que Docker fa servir *capabilities* per retallar el root de dins dels contenidors.
+:::
+
 
 ## Exercici: pot o no pot?
 
@@ -241,6 +340,9 @@ drwxrwxrwt  root root  /srv/tmp
 :::
 ::::
 
+::: notes
+Deixeu-los un parell de minuts. La primera pregunta és la trampa: `ana` és del grup `dev`, així que per a `a.txt` només compten els bits de grup (`---`); que *other* tingui `r--` no l'ajuda. La segona és la màscara. La tercera, el *sticky bit*.
+:::
 
 
 ## Resum

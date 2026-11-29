@@ -1,0 +1,428 @@
+---
+title: "El senyor del sistema"
+subtitle: "Comptes, contrasenyes, PAM, SSH i doble factor a Amazon Linux 2023"
+lang: ca
+---
+
+Treballarem amb **Amazon Linux 2023 (AL2023)** a l'AWS Learner Lab. La teoria fa servir **Debian**: a cada apartat hi ha un requadre amb les equivalències.
+
+### Equivalències generals
+
+| Concepte | Debian 13 (teoria) | Amazon Linux 2023 (laboratori) |
+|:--|:--|:--|
+| Gestor de paquets | `apt` | `dnf` |
+| Pila PAM comuna | `/etc/pam.d/common-{auth,account,password,session}` | `/etc/pam.d/system-auth` (local) i `password-auth` (remot) |
+| Eina que genera la pila | `pam-auth-update` | `authselect` (si està activat) |
+| Inclusió a `/etc/pam.d/sshd` | `@include common-auth` | `auth substack password-auth` |
+| Algorisme de hash per defecte | yescrypt (`$y$`) | yescrypt (`$y$`) |
+| Permisos de `/etc/shadow` | `640 root:shadow` | `000 root:root` |
+| Servei SSH | `ssh` | `sshd` |
+| Configuració pròpia de SSH | `/etc/ssh/sshd_config.d/*.conf` | `/etc/ssh/sshd_config.d/*.conf` (hi ha `50-redhat.conf` i `50-cloud-init.conf`) |
+| Grup d'administradors | `sudo` | `wheel` |
+| Crear usuaris | `adduser` (interactiu) o `useradd` | `useradd` (`adduser` és el mateix programa) |
+| Mòdul 2FA | paquet `libpam-google-authenticator` | paquet `google-authenticator` |
+
+## 0. Preparar el servidor (Middlearth)
+
+1.  Inicieu el Learner Lab (**Start Lab**) i obriu la consola d'AWS.
+2.  Creeu una instància EC2 amb aquesta configuració:
+    -   AMI **Amazon Linux 2023**, tipus `t3.micro` (o `t2.micro`).
+    -   Parell de claus **vockey**.
+    -   Grup de seguretat que permeti **SSH (22)** des de la vostra IP.
+3.  Descarregueu `labsuser.pem` (*AWS Details*), protegiu-la i connecteu-vos:
+
+    ```bash
+    chmod 400 labsuser.pem
+    ssh -i labsuser.pem ec2-user@<IP-PUBLICA>
+    ```
+
+4.  Poseu nom a la màquina:
+
+    ```bash
+    sudo hostnamectl set-hostname middlearth
+    ```
+
+## 1. Les credencials d'un procés
+
+**Tasques**
+
+1.  Mostreu les credencials de la vostra shell amb `id` i amb `grep -E '^(Uid|Gid|Groups)' /proc/self/status`. Què vol dir cada una de les quatre columnes de `Uid`?
+2.  Mireu els permisos de `/usr/bin/passwd`. Quin bit especial té?
+3.  Obriu **dues** sessions com a `ec2-user`. A la primera, executeu `passwd` i **deixeu-lo esperant** a la pregunta de la contrasenya. A la segona, executeu:
+
+    ```bash
+    ps -o pid,ruser,euser,suser,cmd -C passwd
+    ```
+
+    **Prediu** què hi haurà a cada columna i per què. Després, cancel·leu el `passwd` amb `Ctrl+C`.
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  Les quatre columnes de `Uid` són: **real**, **efectiu**, **desat** i **de sistema de fitxers**. En una shell normal, totes són iguals (`1000` per a `ec2-user`).
+2.  `-rwsr-xr-x root root`: la `s` a la posició d'execució del propietari és el bit **setuid**.
+3.  Resultat:
+
+    ```text
+      PID RUSER    EUSER    SUSER    CMD
+     2345 ec2-user root     root     passwd
+    ```
+
+    -   El **real** continua sent `ec2-user`: per això `passwd` sap de qui ha de canviar la contrasenya.
+    -   L'**efectiu** és `root`, pel setuid: és el que fa servir el nucli per decidir si pot escriure a `/etc/shadow`.
+    -   El **desat** guarda el `root` perquè el programa pugui baixar privilegis i tornar-los a pujar.
+:::
+
+## 2. La Companyia: grups i usuaris
+
+Creeu aquests grups i usuaris:
+
+::: {layout-ncol=2}
+| Grup | GID |
+|:--|--:|
+| hobbits | 6000 |
+| elfs | 7000 |
+| nans | 8000 |
+| mags | 9000 |
+
+| Usuari | UID | GID | Comentari |
+|:--|--:|--:|:--|
+| frodo | 6001 | 6000 | Frodo |
+| gollum | 6002 | 6000 | Smeagol |
+| samwise | 6003 | 6000 | Samwise |
+| legolas | 7001 | 7000 | Legolas |
+| gimli | 8001 | 8000 | Gimli |
+| gandalf | 9001 | 9000 | Gandalf |
+:::
+
+**Tasques**
+
+1.  Escriviu un script `crea-companyia.sh` que creï els grups i els usuaris (amb el directori personal i la shell `/bin/bash`). Si l'executeu dues vegades, la segona no ha de fallar ni duplicar res.
+2.  Comproveu el resultat amb `getent group hobbits` i `id frodo`.
+3.  Mireu `UID_MIN`, `UID_MAX`, `SYS_UID_MIN` i `SYS_UID_MAX` a `/etc/login.defs`. Els nostres UID són dins del rang de **persones**?
+4.  Algú proposa llistar les persones del sistema amb `awk -F: '$3 >= 1000' /etc/passwd`. Quin compte hi surt que no és cap persona?
+
+::: {.callout-note title="A Debian 13"}
+`adduser` és un programa diferent i interactiu (pregunta la contrasenya i el nom complet). `useradd` sense `-s` hi assigna `/bin/sh`. A AL2023, la shell per defecte de `useradd` és a `/etc/default/useradd` (`SHELL=/bin/bash`).
+:::
+
+::: {.callout-tip collapse="true" title="Solució"}
+```bash
+while IFS=: read -r grup gid; do
+    if getent group "$grup" >/dev/null; then
+        echo "El grup $grup ja existeix"
+    else
+        groupadd -g "$gid" "$grup"
+    fi
+done <<'EOF'
+hobbits:6000
+elfs:7000
+nans:8000
+mags:9000
+EOF
+
+while IFS=: read -r usuari uid gid nom; do
+    if getent passwd "$usuari" >/dev/null; then
+        echo "L'usuari $usuari ja existeix"
+    else
+        useradd -m -u "$uid" -g "$gid" -c "$nom" -s /bin/bash "$usuari"
+    fi
+done <<'EOF'
+frodo:6001:6000:Frodo
+gollum:6002:6000:Smeagol
+samwise:6003:6000:Samwise
+legolas:7001:7000:Legolas
+gimli:8001:8000:Gimli
+gandalf:9001:9000:Gandalf
+EOF
+```
+
+-   `getent`: abans de crear, pregunta si ja existeix.
+-   Amb `-g`, `useradd` **no** crea el grup privat de l'usuari: el grup primari de `frodo` és `hobbits`, no `frodo`. Ho tornarem a trobar al PRALAB 2, amb la umask.
+-   A `login.defs` hi ha `UID_MIN 1000` i `UID_MAX 60000`: els nostres UID (6001–9001) són de persones.
+-   L'`awk` també llista `nobody` (UID 65534), que no és cap persona.
+:::
+
+## 3. D'on surten els usuaris: NSS
+
+**Tasques**
+
+1.  Mireu quines fonts es consulten: `grep -E '^(passwd|group|shadow)' /etc/nsswitch.conf`.
+2.  Compareu `getent passwd frodo` amb `grep frodo /etc/passwd`. Ara mateix donen el mateix: en quin cas no seria així?
+3.  Executeu `getent passwd | wc -l` i `wc -l < /etc/passwd`. Surt el mateix nombre? Si no, d'on surten els que falten?
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  Hi veureu `files` i, segons la versió, `systemd` i `sss`. NSS les consulta per ordre, i la primera que respon guanya.
+2.  Si els usuaris venen d'LDAP (amb SSSD, la font `sss`), **no** apareixen a `/etc/passwd`. `grep` no els troba, però `getent`, `id` i `ls -l` sí, perquè pregunten com ho faria qualsevol programa (`getpwnam()`).
+3.  Normalment coincideixen. Si `getent` en dona més, venen d'una altra font: per exemple, la font `systemd` hi afegeix usuaris dinàmics dels serveis.
+
+**Recordeu**: NSS diu **qui existeix**; PAM diu **com s'autentica**. Per connectar-se a un LDAP, cal configurar totes dues coses.
+:::
+
+## 4. Contrasenyes: hash, sal i algorisme
+
+**Tasques**
+
+1.  Poseu la contrasenya `Tolkien2LOR` a tots els membres de la Companyia amb `chpasswd`, amb una sola ordre o un bucle.
+2.  Mireu les entrades de `frodo` i `samwise` a `/etc/shadow`. Tenen la mateixa contrasenya: tenen el mateix hash? Per què?
+3.  Quin **prefix** té el hash? Quin algorisme és?
+4.  Busqueu on es tria l'algorisme:
+
+    ```bash
+    grep ENCRYPT_METHOD /etc/login.defs
+    grep -E '^password.*pam_unix' /etc/pam.d/system-auth /etc/pam.d/password-auth
+    ```
+
+    Quina de les dues configuracions coincideix amb el prefix? Per què mana aquesta?
+5.  Mireu `ls -l /etc/shadow` i `ls -l /usr/sbin/unix_chkpwd`. Compareu-ho amb Debian (`-rw-r----- root shadow` i `-rwxr-sr-x root shadow`).
+6.  Interpreteu els camps de `frodo` amb `sudo chage -l frodo`. Quina data correspon al número del tercer camp de `shadow`? (Pista: `date -d @$((DIES*86400)) +%F`.)
+
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  Amb una sola ordre:
+
+    ```bash
+    printf '%s:Tolkien2LOR\n' frodo gollum samwise legolas gimli gandalf | sudo chpasswd
+    ```
+
+2.  `sudo grep -E '^(frodo|samwise):' /etc/shadow`: els hashos són **diferents**, perquè cada un té una **sal** aleatòria diferent.
+3. `$y$`, és yescrypt.
+4.  `passwd` i `chpasswd` passen per **PAM**, així que mana l'opció de `pam_unix` a la línia `password` (`sha512`, `yescrypt`...). `login.defs` només s'aplica als programes que no fan servir PAM.
+5.  A AL2023, `/etc/shadow` té permisos `----------` (000) i és de `root:root`: no el pot llegir ningú tret de root (amb `CAP_DAC_OVERRIDE`). Per això `unix_chkpwd` hi és **setuid root**. A Debian el fitxer és `640 root:shadow`, i n'hi ha prou que `unix_chkpwd` sigui **setgid `shadow`**: dues solucions al mateix problema, i la de Debian dona menys privilegis.
+6.  El tercer camp és el dia del darrer canvi, comptat en dies des de l'1/1/1970. Per exemple, `date -d @$((20417*86400)) +%F` dona `2025-11-25`.
+:::
+
+
+## 5. Protegir els comptes
+
+**Requisits**
+
+-   Les contrasenyes han de tenir com a mínim **12 caràcters**, amb majúscules, minúscules, xifres i símbols.
+-   Després de **3 intents fallits**, el compte es bloqueja **120 segons**.
+-   Tots els membres de la Companyia han de **canviar la contrasenya en el primer inici de sessió**.
+
+**Tasques**
+
+1.  `pam_pwquality` ja és a la pila (`password requisite pam_pwquality.so try_first_pass local_users_only retry=3`). Què vol dir que sigui `requisite` i que vagi **abans** de `pam_unix`? Configureu la política a `/etc/security/pwquality.conf`.
+2.  Activeu `pam_faillock`: `/etc/security/faillock.conf` i, a mà, `system-auth` **i** `password-auth`. On ha d'anar cada línia perquè compti els errors però no bloquegi les contrasenyes correctes?
+3.  Obligueu a canviar la contrasenya amb `chage`.
+4.  Proveu-ho tot des de la sessió d'`ec2-user`:
+    -   `su - legolas` amb la contrasenya **malament** tres vegades, i després bé: què passa? Mireu-ho amb `sudo faillock --user legolas`, espereu o desbloquegeu-lo amb `--reset`.
+    -   `su - frodo` amb `Tolkien2LOR`: us demana una contrasenya nova? Intenteu posar-ne una de feble i després una de bona.
+
+::: {.callout-note title="A Debian 13"}
+-   `pam_pwquality` és al paquet `libpam-pwquality`, i `pam-auth-update` l'afegeix a `common-password`.
+-   `pam_faillock` no té perfil a `pam-auth-update`: s'afegeix a mà a `common-auth`, **augmentant el salt** perquè la contrasenya correcta continuï saltant `pam_deny`:
+
+    ```text
+    auth  requisite                    pam_faillock.so preauth
+    auth  [success=2 default=ignore]   pam_unix.so nullok
+    auth  [default=die]                pam_faillock.so authfail
+    auth  requisite                    pam_deny.so
+    auth  required                     pam_permit.so
+    ```
+
+    I a `common-account`: `account required pam_faillock.so`. Si es deixa `success=1`, la contrasenya correcta salta només `authfail` i cau a `pam_deny`.
+:::
+
+::: {.callout-tip collapse="true" title="Solució"}
+**1. Qualitat** (`/etc/security/pwquality.conf`):
+
+```ini
+minlen = 12
+minclass = 4
+```
+
+`minclass = 4` obliga a fer servir les quatre classes (equival a `ucredit = -1`, `lcredit = -1`, `dcredit = -1` i `ocredit = -1`). No hi poseu comentaris al final de la línia: aquest fitxer només admet comentaris en línies que comencin per `#`.
+
+La línia de la pila no s'ha de tocar:
+
+-   `requisite`: si la contrasenya és feble, la pila s'atura **abans** d'arribar a `pam_unix`, que és qui la desaria.
+-   `retry=3`: deixa tornar-ho a provar tres vegades.
+-   `local_users_only`: no s'aplica als usuaris d'LDAP.
+-   `try_first_pass` i `use_authtok` (a `pam_unix`): la contrasenya que ha validat `pam_pwquality` es passa a `pam_unix` i no es torna a demanar.
+
+**2. faillock** (`/etc/security/faillock.conf`):
+
+```ini
+deny = 3
+unlock_time = 120
+fail_interval = 900
+```
+
+Editeu `system-auth` **i** `password-auth` (amb la segona sessió oberta!). Els grups `auth` i `account` han de quedar així (les línies noves són les de `pam_faillock`):
+
+```text
+auth        required      pam_env.so
+auth        required      pam_faillock.so preauth
+auth        sufficient    pam_unix.so try_first_pass nullok
+auth        [default=die] pam_faillock.so authfail
+auth        required      pam_deny.so
+
+account     required      pam_faillock.so
+account     required      pam_unix.so
+```
+
+-   `preauth` (abans de `pam_unix`) atura l'intent si el compte ja està bloquejat, sense ni mirar la contrasenya.
+-   Amb la contrasenya **correcta**, `pam_unix` (`sufficient`) acaba la pila amb èxit i `authfail` no arriba a executar-se.
+-   Amb la contrasenya **incorrecta**, s'arriba a `authfail`, que compta l'error i atura la pila (`die`).
+-   La línia d'`account` fa que, després d'entrar bé, es posi a zero el comptador d'errors.
+
+Si poseu `authfail` **abans** de `pam_unix`, comptarà com a error cada intent, també els bons.
+
+**3. Canvi obligat**:
+
+```bash
+for u in frodo gollum samwise legolas gimli gandalf; do sudo chage -d 0 "$u"; done
+sudo chage -l frodo        # Last password change: password must be changed
+```
+
+**4.** Al quart intent, encara que la contrasenya sigui bona, `su` falla: el compte està bloquejat. `sudo faillock --user legolas` llista els errors, i `sudo faillock --user legolas --reset` el desbloqueja. Per a `frodo`, `su` demana la contrasenya nova i `pam_pwquality` rebutja les febles.
+:::
+
+## 6. Accés a la Comarca (SSH)
+
+**Requisits**
+
+-   `frodo`, `samwise`, `legolas` i `gimli` hi entren amb **contrasenya**.
+-   `gandalf` hi entra **només amb clau**.
+-   `ec2-user` continua entrant amb la seva clau.
+-   `gollum` i `root` **no** hi poden entrar.
+
+**Tasques**
+
+1.  Mireu quins fitxers hi ha a `/etc/ssh/sshd_config.d/` i què diuen sobre `PasswordAuthentication` i `KbdInteractiveAuthentication`.
+2.  `sshd` es queda amb el **primer** valor que llegeix de cada opció, i els fitxers de `sshd_config.d` s'inclouen per ordre alfabètic al **principi** de `sshd_config`. Feu servir aquesta regla per decidir el **nom** del vostre fitxer de configuració.
+3.  Escriviu la configuració. Per a les regles de `gandalf` i `ec2-user` necessitareu blocs `Match`. On els poseu perquè no afectin la resta de la configuració?
+4.  Genereu la clau de `gandalf` **al vostre ordinador** (no al servidor) i instal·leu-ne la part pública amb els permisos correctes.
+5.  Comproveu la configuració **sense** connectar-vos: `sudo sshd -t` i `sudo sshd -T -C user=gandalf,host=x,addr=1.2.3.4 | grep -iE 'authenticationmethods|passwordauth'`.
+6.  Reinicieu `sshd` i proveu-ho: `frodo` (us demanarà canviar la contrasenya), `gandalf` amb clau, `gollum` i `root`.
+
+::: {.callout-note title="A Debian 13"}
+El servei es diu `ssh` (`systemctl restart ssh`) i no hi ha `50-redhat.conf` ni `50-cloud-init.conf` (excepte a les imatges de núvol). La regla del primer valor i el `Match` al final són iguals.
+:::
+
+::: {.callout-tip collapse="true" title="Solució"}
+**1.** A AL2023, `50-cloud-init.conf` sol posar `PasswordAuthentication no`, i `50-redhat.conf` hi posa `UsePAM yes` i `KbdInteractiveAuthentication no` (o el nom antic, `ChallengeResponseAuthentication`).
+
+**2–3.** Un fitxer que comenci per `10-` es llegeix **abans** que els `50-*`, i per tant guanya:
+
+```bash
+sudo tee /etc/ssh/sshd_config.d/10-amsa.conf <<'EOF'
+PermitRootLogin no
+PasswordAuthentication yes
+KbdInteractiveAuthentication yes
+PermitEmptyPasswords no
+AllowUsers ec2-user frodo samwise legolas gimli gandalf
+EOF
+```
+
+Els blocs `Match` s'apliquen fins al següent `Match` o al final del fitxer. Per no atrapar-hi cap altra opció, es posen **al final de `/etc/ssh/sshd_config`**:
+
+```bash
+sudo tee -a /etc/ssh/sshd_config <<'EOF'
+
+Match User ec2-user,gandalf
+    AuthenticationMethods publickey
+EOF
+```
+
+`gollum` i `root` queden fora per `AllowUsers` i per `PermitRootLogin no`.
+
+**4.** Al vostre ordinador:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/gandalf_ed25519 -C gandalf@middlearth
+scp -i labsuser.pem ~/.ssh/gandalf_ed25519.pub ec2-user@<IP>:/tmp/
+```
+
+Al servidor:
+
+```bash
+sudo install -d -m 700 -o gandalf -g mags /home/gandalf/.ssh
+sudo install -m 600 -o gandalf -g mags /tmp/gandalf_ed25519.pub /home/gandalf/.ssh/authorized_keys
+rm /tmp/gandalf_ed25519.pub
+```
+
+La clau privada **no surt mai** del client. El pralab de l'any passat la generava i la deixava al servidor: si algú compromet el servidor, es queda també la identitat de Gandalf.
+
+**5–6.**
+
+```bash
+sudo sshd -t && sudo systemctl restart sshd
+ssh frodo@<IP>                                  # contrasenya + canvi obligat
+ssh -i ~/.ssh/gandalf_ed25519 gandalf@<IP>      # clau (+ canvi obligat: chage -d 0)
+ssh gollum@<IP>                                 # Permission denied
+```
+
+Fixeu-vos que `gandalf` entra amb clau, però `sshd` li demana igualment que canviï la contrasenya. El grup `account` de PAM s'executa també amb clau i detecta la contrasenya caducada (`chage -d 0`).
+:::
+
+
+## 9. Gandalf, doble factor
+
+Gandalf és l'administrador i ha de tenir l'accés més protegit: **clau + contrasenya + codi TOTP**.
+
+**Tasques**
+
+1.  Instal·leu el mòdul: `sudo dnf install -y google-authenticator qrencode`.
+2.  Com a `gandalf` (`sudo -iu gandalf`), executeu `google-authenticator`, escanegeu el QR amb l'aplicació del mòbil (Google Authenticator, FreeOTP, Aegis...) i responeu les preguntes:
+
+    | Pregunta | Resposta | Per què |
+    |:--|:-:|:--|
+    | *time-based tokens?* | `y` | TOTP: un codi nou cada 30 s |
+    | *update your ~/.google_authenticator?* | `y` | Hi desa el secret i les opcions |
+    | *disallow multiple uses?* | `y` | Un codi només serveix una vegada (contra la repetició) |
+    | *increase the allowed window?* | `n` | Per defecte s'accepten el codi anterior, l'actual i el següent; només cal ampliar-ho si els rellotges divergeixen |
+    | *enable rate-limiting?* | `y` | Màxim 3 intents cada 30 s |
+
+    Deseu els **codis d'emergència** que mostra.
+3.  Modifiqueu `/etc/pam.d/sshd` perquè el codi es demani **només als membres del grup `mags`**. La resta d'usuaris han de continuar entrant només amb contrasenya. (Pista: `pam_succeed_if` i el salt `success=1`.)
+4.  Modifiqueu el bloc `Match` de `gandalf` perquè exigeixi la clau **i** el diàleg interactiu.
+5.  Proveu-ho des d'un altre terminal (sense tancar la sessió d'`ec2-user`!): `ssh -i ~/.ssh/gandalf_ed25519 gandalf@<IP>`. Què us demana, i en quin ordre?
+6.  Comproveu que `frodo` continua entrant només amb contrasenya.
+
+::: {.callout-note title="A Debian 13"}
+`apt install libpam-google-authenticator`. A `/etc/pam.d/sshd`, les línies van després de `@include common-auth`. La resta és igual.
+:::
+
+::: {.callout-tip collapse="true" title="Solució"}
+**2.** Versió no interactiva equivalent:
+
+```bash
+google-authenticator -t -d -f -r 3 -R 30 -W
+```
+
+**3.** A `/etc/pam.d/sshd`, el grup `auth` queda així (les dues línies del mig són les noves):
+
+```text
+auth       substack     password-auth
+auth       [success=1 default=ignore]  pam_succeed_if.so quiet user notingroup mags
+auth       required     pam_google_authenticator.so
+auth       include      postlogin
+```
+
+`substack` (i no `include`) vol dir que un `sufficient` que té èxit dins de `password-auth` acaba **només** la subpila. Per això la pila de `sshd` continua i arriba al segon factor. Amb `include`, l'èxit de `pam_unix` (`sufficient`) acabaria tota la pila i el codi no es demanaria mai.
+
+-   Usuari que **no** és de `mags`: la condició es compleix, `success=1` **salta** la línia següent i no es demana codi.
+-   Usuari de `mags`: la condició falla, `ignore`, i `pam_google_authenticator` és `required`.
+
+**Per què no `nullok`?** L'opció `nullok` de `pam_google_authenticator` deixa passar **qualsevol** usuari que no tingui `~/.google_authenticator`. Si en Gandalf l'esborra (o algú l'esborra), perd el segon factor sense que ningú se n'adoni. Amb `pam_succeed_if`, la política la decideix l'administrador (el grup), no l'existència d'un fitxer.
+
+**4.** Al final de `/etc/ssh/sshd_config`:
+
+```text
+Match User ec2-user
+    AuthenticationMethods publickey
+
+Match User gandalf
+    AuthenticationMethods publickey,keyboard-interactive
+```
+
+`KbdInteractiveAuthentication yes` ja és a `10-amsa.conf`. Després: `sudo sshd -t && sudo systemctl restart sshd`.
+
+**5.** Ordre: primer la **clau** (la comprova `sshd`); després `keyboard-interactive`, que executa la pila `auth` de PAM: `Password:` (de `password-auth`) i `Verification code:` (de `pam_google_authenticator`).
+
+-   La teoria diu que `keyboard-interactive` demana el que demanin els mòduls. Aquí en demana dos perquè la pila inclou `password-auth`.
+-   Si comenteu `auth substack password-auth` per demanar només el codi, **ningú** no podrà entrar amb contrasenya. Amb `UsePAM yes`, el mètode `password` de `sshd` també passa per aquesta pila, i sense `pam_unix` no hi ha res que comprovi la contrasenya.
+
+**6.** `frodo` no és de `mags`: el salt se'l porta per sobre de `pam_google_authenticator`.
+:::

@@ -1,0 +1,514 @@
+---
+title: "Autenticació i autorització"
+author: "Jordi Mateo Fornés"
+format: udl-course-html
+---
+
+::: {.objectius title="Objectius"}
+-   Interpretar les credencials d'un procés i les bases de dades de comptes (`passwd`, `shadow`, `group`, NSS).
+-   Saber en quin estat és un compte a partir del seu hash i de les seves dates, i triar com desactivar-lo.
+-   Predir, sense executar res, si un procés pot accedir a un fitxer: permisos clàssics, directoris, bits especials, umask i ACL.
+-   Avaluar regles de `sudo` i triar *capabilities*.
+-   Traçar piles PAM i saber quin grup crida cada aplicació.
+:::
+
+
+## Convencions
+
+::: {.concepte title="Usuaris dels exercicis"}
+| Usuari | Grups |
+|:--|:--|
+| `ana` | `ana`, `dev` |
+| `joan` | `joan` |
+| `pere` | `pere`, `dev` |
+| `maria` | `maria`, `dev` |
+| `laura` | `laura`, `audit` |
+| `xavi` | `xavi` |
+
+Cap d'ells és root ni té *capabilities*.
+:::
+
+# Identitats i comptes
+
+## Exercici 1 · Autenticació o autorització?
+
+Classifica cada comprovació com a **autenticació** o **autorització**, i digues qui la fa (PAM, `sshd`, el nucli...).
+
+1.  `sshd` comprova que la clau privada del client correspon a una línia d'`authorized_keys`.
+2.  `cat /etc/shadow` dona *Permission denied*.
+3.  `login` demana un codi TOTP després de la contrasenya.
+4.  `sudo` diu *ana is not allowed to run sudo on vm*.
+5.  `pam_nologin` impedeix entrar perquè existeix `/etc/nologin`.
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Classificació"}
+1.  **Autenticació** (qui ets), feta per `sshd` (no passa per la pila `auth` de PAM).
+2.  **Autorització**, feta pel **nucli** a l'`open()`: el teu UID efectiu no té permís de lectura.
+3.  **Autenticació** (segon factor), feta per PAM (grup `auth`).
+4.  **Autorització**: `sudo` ja sap qui ets i consulta `sudoers` per decidir què pots fer.
+5.  **Autorització** (pots entrar **ara**?), feta per PAM. `pam_nologin` es pot posar a `auth` o a `account`; conceptualment és una decisió d'accés, no de identitat.
+:::
+
+</details>
+
+## Exercici 2 · Credencials d'un procés
+
+`ana` (UID 30037) executa `passwd`, que és `-rwsr-xr-x root root`. Mentre espera la contrasenya, des d'una altra terminal es mira `/proc/<pid>/status`:
+
+```text
+Uid:    ?    ?    ?    ?
+```
+
+1.  Quins són els quatre valors (real, efectiu, desat, sistema de fitxers)?
+2.  Per què `passwd` pot escriure `/etc/shadow` però sap quin usuari l'ha executat?
+3.  Si `passwd` fes `seteuid(30037)`, podria tornar a ser root després? Per què?
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="real, efectiu, desat"}
+1.  `Uid: 30037 0 0 0`. El bit setuid canvia l'efectiu (i el desat) al propietari del fitxer; el real continua sent qui l'ha executat.
+2.  Els permisos es comproven amb l'UID **efectiu** (0); l'UID **real** diu qui ha llançat el programa (per això `passwd` sense arguments canvia la contrasenya d'`ana` i no la de root).
+3.  **Sí**: l'UID **desat** continua sent 0, i un procés pot tornar a posar com a efectiu el seu real o el seu desat. Per renunciar-hi del tot cal canviar els tres (`setresuid`).
+:::
+
+</details>
+
+## Exercici 3 · Llegir `/etc/shadow`
+
+```text
+ana:$y$j9T$fVGSkvTM70kmaLLpxIE/90$...:20414:1:90:7:14:20999:
+```
+
+El dia 0 és l'1 de gener de 1970. Respon:
+
+1.  Quan va canviar `ana` la contrasenya per darrera vegada?
+2.  Quan caduca la contrasenya? Fins quan podrà entrar canviant-la en aquell moment?
+3.  Quan deixarà de funcionar el compte, encara que la contrasenya sigui vàlida?
+4.  Pot canviar la contrasenya dues vegades el mateix dia?
+5.  Quina ordre única deixaria aquests valors?
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Dates"}
+1.  Dia 20414 = **22/11/2025**.
+2.  Caduca al cap de 90 dies: dia 20504 = **20/02/2026**. Amb 14 dies d'inactivitat permesa, pot entrar (i se l'obligarà a canviar-la) fins al dia 20518 = **06/03/2026**; després, el compte queda bloquejat.
+3.  Dia 20999 = **30/06/2027** (caducitat del **compte**).
+4.  **No**: el mínim és 1 dia entre canvis.
+5.  `chage -m 1 -M 90 -W 7 -I 14 -E 2027-06-30 ana` (el darrer canvi el posa `passwd`).
+
+Dates calculades amb `date -d "1970-01-01 +20414 days"`.
+:::
+
+</details>
+
+## Exercici 4 · Què diu el camp de la contrasenya?
+
+Per a cada línia de `/etc/shadow` (només el principi), digues en quin estat és el compte i si cal fer alguna cosa.
+
+```text
+ana:$y$j9T$...
+joan:!$y$j9T$...
+www-data:*
+pere:!
+maria::
+old:$1$Xa9...
+srv:$6$rounds=656000$...
+```
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Estats"}
+| Compte | Estat | Acció |
+|:--|:--|:--|
+| `ana` | Contrasenya amb yescrypt | Cap |
+| `joan` | **Bloquejada** amb `passwd -l` (el `!` fa que cap contrasenya coincideixi) | Recordeu: les claus SSH continuen funcionant |
+| `www-data` | No hi ha cap contrasenya possible: compte de sistema | Cap (que tingui shell `nologin`) |
+| `pere` | Mai no s'ha posat contrasenya (`useradd` sense `passwd`) | Cap, si entra amb clau; si no, posar-ne una |
+| `maria` | **Sense contrasenya**: si un servei té `nullok`, s'hi entra sense escriure res | **Urgent**: posar-ne una o bloquejar-lo |
+| `old` | MD5-crypt: insegur | Obligar a canviar-la (`chage -d 0 old`); el nou hash serà yescrypt |
+| `srv` | SHA-512-crypt amb 656 000 iteracions (en lloc de 5000) | Acceptable |
+:::
+
+</details>
+
+## Exercici 5 · NSS
+
+Una màquina té `passwd: files sss` a `/etc/nsswitch.conf`. L'usuari `ana` existeix a `/etc/passwd` amb UID 1001 i també al servidor LDAP amb UID 5001.
+
+1.  Què retorna `id ana`? I `getent passwd ana`?
+2.  `ana` crea un fitxer a una carpeta NFS compartida amb altres màquines que només tenen `ana` a LDAP. Com el veuen aquestes màquines?
+3.  `grep maria /etc/passwd` no troba res, però `ssh maria@maquina` funciona. Com és possible, i quina ordre ho confirma?
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="L'ordre de les fonts"}
+1.  Totes dues retornen **UID 1001**: es consulta primer `files`, i la primera coincidència guanya.
+2.  El fitxer queda amb UID **1001**, i les altres màquines no hi veuran `ana` (o veuran un altre usuari amb aquest UID). Un mateix nom amb UIDs diferents en fonts diferents és un error de configuració: cal esborrar el compte local.
+3.  `maria` ve de LDAP (`sss`). `getent passwd maria` la troba perquè consulta totes les fonts de NSS.
+:::
+
+</details>
+
+## Exercici 6 · Desactivar un compte
+
+Per a cada situació, tria el mètode i justifica-ho: `passwd -l`, `usermod -s /usr/sbin/nologin`, `chage -E 0`, `userdel -r`.
+
+1.  Un treballador marxa avui. Feia servir clau SSH. Cal conservar els seus fitxers uns mesos.
+2.  Un compte de servei (`backup`) que només ha d'executar tasques de `cron`; ningú no hi ha d'entrar interactivament.
+3.  Una estudiant que ha oblidat la contrasenya ha provocat massa intents; vols evitar que s'hi entri per contrasenya mentre ho resols, però continua treballant amb la seva clau.
+4.  Un compte de proves creat fa un any, sense cap fitxer important.
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Mètodes"}
+1.  `chage -E 0` (bloqueja també les claus, perquè `sshd` executa el grup `account`), més `nologin`, retirar `authorized_keys`, revisar `crontab -l -u` i processos. **No** `userdel`: es volen conservar els fitxers.
+2.  `nologin` (i sense contrasenya, `*`). `chage -E 0` no serveix: un compte caducat tampoc no pot executar tasques de `cron`, que també passen per PAM (`account`).
+3.  `passwd -l`: és justament el cas en què **es vol** que la clau continuï funcionant.
+4.  `userdel -r`, després de buscar fitxers seus fora del directori (`find / -xdev -user prova`).
+:::
+
+</details>
+
+# Permisos
+
+## Exercici 7 · Pot o no pot?
+
+Amb aquests fitxers (i els usuaris de les convencions):
+
+```text
+drwxr-x---   root  dev   /srv/p
+-rw-r--r--   joan  dev   /srv/p/a
+drwxrwx--x   root  dev   /srv/q
+-r--------   joan  joan  /srv/q/b
+-r--rw-rw-   ana   dev   /srv/q/e
+drwxrwxrwt   root  root  /srv/t
+-rw-rw-rw-   joan  joan  /srv/t/c
+d--x--x--x   root  root  /srv/x
+-rw-r--r--   root  root  /srv/x/d
+```
+
+Digues si cada acció té èxit:
+
+| | Usuari | Acció |
+|:-:|:--|:--|
+| a | `ana` | `ls /srv/p` |
+| b | `joan` | `cat /srv/p/a` |
+| c | `ana` | `rm /srv/p/a` |
+| d | `ana` | `rm -f /srv/q/b` |
+| e | `ana` | `echo x >> /srv/q/e` |
+| f | `pere` | `echo x >> /srv/q/e` |
+| g | `joan` | `echo x >> /srv/q/e` |
+| h | `ana` | `echo x >> /srv/t/c` |
+| i | `ana` | `rm /srv/t/c` |
+| j | `pere` | `cat /srv/x/d` |
+| k | `pere` | `ls /srv/x` |
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Resultats"}
+| | Resultat | Per què |
+|:-:|:-:|:--|
+| a | **Sí** | `ana` és de `dev`: bits de grup de `/srv/p`, `r-x` |
+| b | **No** | El fitxer és de `joan`, però per arribar-hi cal travessar `/srv/p`, i `joan` hi és *other* (`---`) |
+| c | **No** | Esborrar demana `w` al directori; el grup només té `r-x` |
+| d | **Sí** | `/srv/q` dona `rwx` al grup i no té *sticky bit*: es pot esborrar un fitxer d'un altre, encara que sigui de només lectura |
+| e | **No** | `ana` és la **propietària**: només compten els bits d'owner (`r--`), encara que el grup tingui `rw-` |
+| f | **Sí** | `pere` és de `dev`: bits de grup (`rw-`); travessa `/srv/q` amb el grup |
+| g | **Sí** | `joan` és *other* (`rw-`) i travessa `/srv/q` amb la `x` d'*other* |
+| h | **Sí** | El fitxer dona `rw-` a *other* |
+| i | **No** | `/srv/t` té *sticky bit* i el fitxer és de `joan` |
+| j | **Sí** | `x` al directori permet travessar-lo si se sap el nom |
+| k | **No** | Llistar demana `r` al directori |
+:::
+
+</details>
+
+## Exercici 8 · umask
+
+Completa la taula (permisos dels fitxers i directoris creats per un programa que demana 666 i 777):
+
+| umask | Fitxer | Directori |
+|:-:|:-:|:-:|
+| `022` | | |
+| `027` | | |
+| `007` | | |
+| `033` | | |
+| `026` | | |
+
+Quina faries servir en una carpeta compartida d'un grup? I per a un usuari que no vol que ningú vegi res seu?
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="mode & ~umask"}
+| umask | Fitxer | Directori |
+|:-:|:-:|:-:|
+| `022` | 644 | 755 |
+| `027` | 640 | 750 |
+| `007` | 660 | 770 |
+| `033` | 644 | 744 |
+| `026` | 640 | 751 |
+
+Restar dona el mateix en totes les files menys una: `666 − 033` = 633, però el resultat real és **644** (la umask vol apagar `x` a grup i *others*, que ja estaven apagats). Que la resta "funcioni" la majoria de vegades és el que fa que l'error passi desapercebut. L'única regla correcta és apagar bits.
+
+Grup: `002` (o `007` si *others* no hi ha de veure res). Privat: `077`.
+:::
+
+</details>
+
+## Exercici 9 · Modes octals i simbòlics
+
+1.  Escriu com es veurien amb `ls -l` els modes `4755`, `2750`, `1777`, `1770`, `4644` i `6711`.
+2.  Quin mode octal deixa aquesta ordre partint de `000`: `chmod a=rx,u+w,g+s fitxer`?
+3.  Què vol dir la `S` majúscula de `-rwSr--r--`? I la `T` de `drwxrwx--T`?
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Conversions (comprovades amb stat)"}
+1.  | Mode | `ls -l` |
+    |:-:|:--|
+    | 4755 | `-rwsr-xr-x` |
+    | 2750 | `-rwxr-s---` |
+    | 1777 | `-rwxrwxrwt` |
+    | 1770 | `-rwxrwx--T` |
+    | 4644 | `-rwSr--r--` |
+    | 6711 | `-rws--s--x` |
+2.  **2755** (`-rwxr-sr-x`).
+3.  Majúscula = el bit especial està posat **però no hi ha `x`** en aquella posició. `rwS`: setuid sense execució (no té cap efecte: probablement és un error). `--T`: *sticky* sense `x` per a *others*.
+:::
+
+</details>
+
+## Exercici 10 · ACL
+
+```text
+# file: /srv/acl/inf.txt
+# owner: joan
+# group: dev
+user::rw-
+user:ana:rwx
+user:pere:r--
+group::rw-
+group:audit:r-x
+mask::r--
+other::rw-
+```
+
+1.  Què veu `ls -l`?
+2.  Qui pot **llegir** i qui pot **escriure**: `joan`, `ana`, `pere`, `maria`, `laura`, `xavi`?
+3.  Algú comenta: "és absurd, `xavi`, que no té res a veure, pot escriure i `ana`, amb `rwx`, no". Té raó? Per què passa?
+4.  Es fa `chmod g+w inf.txt`. Què canvia?
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Màscara i categories"}
+1.  `-rw-r--rw-+ joan dev`: els bits de grup mostren la **màscara** (`r--`) i el `+` indica que hi ha ACL.
+2.  | Usuari | Entrada que s'aplica | Efectiu | Llegeix | Escriu |
+    |:--|:--|:-:|:-:|:-:|
+    | `joan` | `user::` (propietari) | `rw-` | Sí | Sí |
+    | `ana` | `user:ana:rwx` ∩ màscara | `r--` | Sí | No |
+    | `pere` | `user:pere:r--` (és de `dev`, però l'usuari amb nom va primer) | `r--` | Sí | No |
+    | `maria` | `group::rw-` ∩ màscara | `r--` | Sí | No |
+    | `laura` | `group:audit:r-x` ∩ màscara | `r--` | Sí | No |
+    | `xavi` | `other::rw-` (la màscara **no** s'aplica a *other*) | `rw-` | Sí | **Sí** |
+3.  El comportament és correcte, però la configuració és absurda: la màscara limita usuaris i grups amb nom i el grup propietari, però **no** *other*. Aquí *other* té més permisos que ningú, i això és un error de qui ha configurat el fitxer.
+4.  La màscara passa a `rw-`: `ana`, `maria` i el grup `dev` poden escriure (`ana` queda `rw-`, perquè la màscara no té `x`).
+:::
+
+</details>
+
+# Privilegis
+
+## Exercici 11 · Avalua aquestes regles de `sudo`
+
+```text
+%dev    ALL = (ALL) ALL
+ana     ALL = (root) NOPASSWD: /usr/bin/less /var/log/syslog
+joan    ALL = (root) /usr/bin/systemctl restart nginx
+pere    ALL = (root) /usr/bin/vim /etc/hosts
+laura   ALL = (www-data) /usr/bin/php /srv/app/*.php
+xavi    ALL = (ALL) NOPASSWD: ALL, !/usr/bin/su
+```
+
+Totes passen `visudo -c`. Per a cada regla, què pot fer realment l'usuari? Quines són perilloses i com les canviaries?
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Regles"}
+| Regla | Què permet de debò | Correcció |
+|:--|:--|:--|
+| `%dev` | Tots els membres de `dev` (`ana`, `pere`, `maria`) són root amb la seva contrasenya | Si no ha de ser així, ordres concretes |
+| `ana` | Dins de `less`, `!sh` obre una **shell de root** | `adm` o `systemd-journal` per llegir registres, sense `sudo` |
+| `joan` | Només reiniciar `nginx` (amb la seva contrasenya). **Correcta** | – |
+| `pere` | Dins de `vim`, `:!sh` → **shell de root**. També pot desar qualsevol fitxer (`:w /etc/sudoers`) | `pere ALL = (root) sudoedit /etc/hosts` |
+| `laura` | El `*` també coincideix amb `../`: `sudo -u www-data php /srv/app/../../home/laura/x.php` executa el seu codi com a `www-data` | Llistar els scripts concrets, o un script envoltori sense arguments |
+| `xavi` | Root complet: la negació no serveix de res (`sudo -s`, `sudo bash`, copiar `su` amb un altre nom...) | Si no ha de ser root, no donar `ALL` |
+:::
+
+</details>
+
+## Exercici 12 · *Capabilities*
+
+Per a cada cas, digues quina *capability* cal (o si no n'hi ha cap de prou específica) i com la donaries:
+
+1.  Un servidor web propi, executat com a usuari `web`, ha d'escoltar al port 443.
+2.  Una eina de diagnòstic ha d'enviar paquets ICMP en brut.
+3.  Un script de còpies de seguretat, executat com a `backup`, ha de llegir tots els fitxers del sistema.
+4.  Un programa ha de muntar sistemes de fitxers.
+5.  Per què `setcap cap_net_bind_service=+p` sol no ser suficient i cal `+ep`?
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Capabilities"}
+1.  `CAP_NET_BIND_SERVICE`. Si és un servei: `AmbientCapabilities=CAP_NET_BIND_SERVICE` i `User=web` a la unitat de systemd. Si no, `setcap cap_net_bind_service=+ep` al binari.
+2.  `CAP_NET_RAW`.
+3.  `CAP_DAC_READ_SEARCH` (llegir i travessar qualsevol fitxer sense poder escriure'ls). Millor que `CAP_DAC_OVERRIDE`, que també permet escriure.
+4.  `CAP_SYS_ADMIN`: és tan àmplia que equival gairebé a root. Millor resoldre-ho sense donar-la (entrades a `/etc/fstab` amb l'opció `user`, o systemd *automount*).
+5.  `p` (*permitted*) només diu que el procés **la pot** activar; `e` (*effective*) l'activa en arrencar. La majoria de programes no saben activar *capabilities* per si sols.
+:::
+
+</details>
+
+# PAM
+
+## Exercici 13 · Quin grup crida l'aplicació?
+
+Per a cada situació, digues quins grups de PAM (`auth`, `account`, `password`, `session`) s'executen:
+
+1.  `ana` entra per SSH amb contrasenya.
+2.  `ana` entra per SSH amb clau pública (sense segon factor).
+3.  `ana` executa `passwd`.
+4.  `cron` executa una tasca d'`ana`.
+5.  root fa `su - ana`.
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Grups"}
+1.  `auth`, `account`, `session` (i `password` només si la contrasenya ha caducat i se l'obliga a canviar-la).
+2.  `account` i `session`. La clau la comprova `sshd`; **no** s'executa `auth`. Per això `passwd -l` no bloqueja les claus i `chage -E 0` sí.
+3.  `auth` (es demana la contrasenya actual) i `password`.
+4.  `account` i `session` (`/etc/pam.d/cron`): no s'autentica ningú, però un compte caducat no pot executar tasques. (`cron` també crida `pam_setcred`, que fa servir les línies d'`auth` per establir credencials sense demanar res.)
+5.  `auth` (on `pam_rootok` fa que root no hagi d'escriure contrasenya), `account` i `session`.
+:::
+
+</details>
+
+## Exercici 14 · Traça les piles
+
+Per a cada pila i cada intent, digues si l'autenticació té **èxit** o **falla**, i si es **demana** la contrasenya. La contrasenya correcta de tots és `Amsa-2026!`.
+
+**Pila A**
+```text
+auth  requisite   pam_nologin.so
+auth  [success=1 default=ignore]  pam_succeed_if.so user ingroup dev quiet
+auth  requisite   pam_deny.so
+auth  required    pam_unix.so
+```
+
+**Pila B**
+```text
+auth  sufficient  pam_succeed_if.so user = pere quiet
+auth  required    pam_unix.so
+```
+
+**Pila C**
+```text
+auth  required    pam_succeed_if.so user ingroup dev quiet
+auth  sufficient  pam_succeed_if.so user = joan quiet
+auth  required    pam_unix.so
+```
+
+| | Pila | Usuari | Escriu |
+|:-:|:-:|:--|:--|
+| 1 | A | `ana` | correcta |
+| 2 | A | `ana` | incorrecta |
+| 3 | A | `joan` | correcta |
+| 4 | A | `ana` (existeix `/etc/nologin`) | correcta |
+| 5 | B | `pere` | res |
+| 6 | B | `joan` | correcta |
+| 7 | C | `joan` | correcta |
+| 8 | C | `ana` | correcta |
+
+Quina d'aquestes piles posaries a producció?
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Resultats"}
+| | Resultat | Demana contrasenya? | Per què |
+|:-:|:-:|:-:|:--|
+| 1 | **Èxit** | Sí | És de `dev`: salta `pam_deny`; `pam_unix` correcte |
+| 2 | **Falla** | Sí | `pam_unix` falla (`required`) |
+| 3 | **Falla** | **No** | No és de `dev`: `pam_deny` (`requisite`) atura abans de `pam_unix` |
+| 4 | **Falla** | **No** | `pam_nologin` (`requisite`) falla per a qualsevol usuari que no sigui root |
+| 5 | **Èxit** | **No** | `sufficient` té èxit i no hi ha cap `required` fallit abans: `pere` entra **sense contrasenya** |
+| 6 | **Èxit** | Sí | La primera línia falla (s'ignora) i `pam_unix` és correcte |
+| 7 | **Falla** | Sí | El `required` de la primera línia ha fallat: el `sufficient` de la segona no pot donar èxit; es continua fins a `pam_unix` (es demana la contrasenya) i el resultat és fallada |
+| 8 | **Èxit** | Sí | És de `dev`; la segona línia falla (s'ignora); `pam_unix` correcte |
+
+A producció: la **A** (només els de `dev` poden entrar, amb contrasenya). La **B** deixa entrar `pere` sense contrasenya. La **C** és confusa: la línia de `joan` no fa res útil. Fixeu-vos que la A revela als usuaris de fora de `dev` que no hi poden entrar (no se'ls demana la contrasenya); si això importa, es pot fer amb `required` i `pam_unix` abans.
+:::
+
+</details>
+
+# Cas integrat
+
+## Exercici 15 · Disseny
+
+Un grup de recerca té un servidor Debian. Requisits:
+
+-   Els investigadors (`ana`, `pere`, `maria`) han de poder crear i modificar fitxers a `/srv/projecte`, i tots els fitxers nous han de ser editables per tots ells.
+-   `laura` (auditoria) ha de poder **llegir** tot `/srv/projecte`, però no modificar res.
+-   Ningú més no hi ha de veure res.
+-   `joan` gestiona el servidor web: ha de poder reiniciar i recarregar `nginx`, i editar `/etc/nginx/sites-available/projecte`.
+-   Qui s'equivoqui 5 vegades amb la contrasenya per SSH ha de quedar bloquejat 15 minuts.
+-   Quan algú marxa del grup, s'ha de poder tallar tot l'accés en una ordre.
+
+Escriu les ordres i configuracions.
+
+<details>
+<summary><strong>Solució</strong></summary>
+
+::: {.solucio title="Una proposta"}
+```bash
+# Carpeta del grup: setgid perquè els fitxers siguin de dev; ACL per a laura i per als fitxers nous
+sudo install -d -o root -g dev -m 2770 /srv/projecte
+sudo setfacl -m g:audit:rX /srv/projecte
+sudo setfacl -d -m g:dev:rwX,g:audit:rX,o::- /srv/projecte
+```
+
+```text
+# /etc/sudoers.d/joan-nginx   (visudo -f)
+joan ALL = (root) /usr/bin/systemctl restart nginx, /usr/bin/systemctl reload nginx
+joan ALL = (root) sudoedit /etc/nginx/sites-available/projecte
+```
+
+```text
+# /etc/security/faillock.conf
+deny = 5
+unlock_time = 900
+# i les línies de pam_faillock (preauth / authfail / authsucc) a /etc/pam.d/common-auth,
+# més "account required pam_faillock.so" a common-account
+```
+
+```bash
+# Baixa
+sudo chage -E 0 usuari           # bloqueja contrasenya i claus SSH
+```
+
+:::
+
+</details>

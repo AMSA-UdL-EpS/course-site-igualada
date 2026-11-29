@@ -83,8 +83,13 @@ website:
                 - modules/unit-04/theory/01-auth.qmd
                 - modules/unit-04/theory/02-auth.qmd
             - section: "Activitats"
+              contents:
+                - modules/unit-04/activities/01-auth.qmd 
 
             - section: Pralabs
+              contents:
+                - modules/unit-04/pralabs/01-auth.qmd 
+
 
 
     - section: "Exàmens"

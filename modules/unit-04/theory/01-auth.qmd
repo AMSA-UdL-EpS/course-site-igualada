@@ -31,6 +31,10 @@ editor: visual
 -   Llegir una pila **PAM** i predir-ne el resultat, i saber com hi encaixa SSH.
 :::
 
+::: notes
+Avui responem dues preguntes: com sap el sistema **qui** ets, i on es guarda la informació dels comptes. La setmana vinent veurem **què** pots fer un cop dins. Tot el que es mostra aquí es practica al PRALAB.
+:::
+
 
 # Identitats
 
@@ -46,6 +50,12 @@ editor: visual
 :::
 
 -   Després d'autenticar-te, el sistema no recorda **com** ho has fet: només et queda un procés amb un UID. Tota l'autorització posterior es basa en aquest número.
+
+::: notes
+Són dues preguntes diferents que sovint es confonen. L'autenticació es fa **una vegada**, en entrar, i la fa PAM (o `sshd` amb una clau). L'autorització es fa a **cada** accés i la fa el nucli.
+
+La idea clau és l'última línia: un cop autenticat, el nucli només veu un **número** (el UID). No sap si has entrat amb contrasenya, clau o 2FA. Exemple: `sshd` t'autentica, crea un procés amb el teu UID i executa la shell; a partir d'aquí, només compta aquest número.
+:::
 
 
 ## Les credencials d'un procés
@@ -74,6 +84,15 @@ grep -E '^(Uid|Gid|Groups)' /proc/self/status     # real, efectiu, desat, fs
 
 :::
 
+::: notes
+**Temps: 3'.** Cada procés porta les seves credencials. Els permisos es comproven amb l'UID **efectiu**, no amb el real.
+
+Exemple: quan executes `passwd`, el fitxer té el bit setuid i és de root. El real continua sent tu (per això sap de qui ha de canviar la contrasenya) i l'efectiu passa a 0 (per això pot escriure `/etc/shadow`). El desat guarda el 0 perquè el programa pugui baixar privilegis i tornar-los a pujar.
+
+Feu la demo: `grep Uid /proc/self/status` mostra quatre columnes: real, efectiu, desat i de sistema de fitxers. En una shell normal són iguals. Les *capabilities* de l'estructura les veurem a la sessió 2.
+:::
+
+
 ## Tipus de comptes
 
 ::: nonincremental
@@ -91,6 +110,15 @@ grep -E '^(Uid|Gid|Groups)' /proc/self/status     # real, efectiu, desat, fs
 Perquè el registre només diu **root** ha fet això: es **perd** qui ho ha fet. Amb `sudo`, cada ordre queda associada a la persona.
 :::
 
+::: notes
+Els UID es reparteixen per convenció. root és el 0. Els comptes de sistema (de 1 a 999) són per a serveis: no tenen contrasenya ni shell interactiva. Les persones comencen a 1000. `nobody` (65534) és el compte sense privilegis.
+
+L'error comú és important: si tothom entra com a root, el registre només diu "root ha fet això" i perdem **qui** ho ha fet. Amb `sudo`, cada ordre queda associada a la persona.
+
+Si algú fa servir `awk -F: '$3 >= 1000' /etc/passwd` per llistar persones, recordeu que també surt `nobody`.
+:::
+
+
 # Les bases de dades de comptes
 
 ## `/etc/passwd` i `/etc/group`
@@ -107,6 +135,14 @@ developers:x:2001:ana,joan
 -   La `x` vol dir la contrasenya és a `shadow`. Fa dècades que `passwd` no guarda hashos: l'ha de poder llegir tothom (`ls -l` necessita traduir UID a noms).
 -   Grup **primari**: el GID de `passwd` (un). Grups **secundaris**: on apareix l'usuari a `group` (molts).
 -   Els canvis de grups secundaris **no afecten els processos que ja s'executen**: cal tornar a iniciar sessió (o `newgrp`).
+
+::: notes
+`passwd` té set camps separats per dos punts. La `x` vol dir que el hash és a `shadow`: `passwd` l'ha de poder llegir tothom, perquè `ls -l` hi tradueix els UID a noms.
+
+Distingiu grup primari (el GID de `passwd`, només un) i secundaris (on apareix l'usuari a `group`, tants com calgui).
+
+L'últim punt és la consulta més freqüent a la pràctica: "he afegit l'usuari al grup i encara no pot". Els grups formen part de les credencials del procés i es fixen en iniciar sessió. Cal tornar a entrar o fer `newgrp`.
+:::
 
 
 ## On es busquen els usuaris: NSS
@@ -132,6 +168,15 @@ getent group developers
 `grep ana /etc/passwd` només mira els fitxers locals. `getent passwd ana` mira totes les fonts configurades.
 :::
 
+::: notes
+Els programes no obren `/etc/passwd`: criden `getpwnam()`, i la biblioteca consulta les fonts de `nsswitch.conf` per ordre. La primera que respon guanya.
+
+Per això, amb LDAP, un usuari pot no existir a `/etc/passwd` i funcionar igualment. `grep` només mira el fitxer local; `getent` pregunta com ho faria qualsevol programa.
+
+Deixeu clara la divisió: NSS diu **qui existeix**; PAM (al final de la sessió) diu **com s'autentica**. Per al laboratori de LDAP caldrà configurar totes dues coses.
+:::
+
+
 ## `/etc/shadow`
 
 ```text
@@ -151,6 +196,14 @@ ana:$y$j9T$fVGSkvTM...:20414:0:99999:7:::
 
 -   Permisos a Debian: `-rw-r----- root shadow`. Només root i el grup `shadow` (programes com `unix_chkpwd`) el poden llegir.
 
+::: notes
+`shadow` té nou camps. Les dates es compten en dies des de l'1 de gener de 1970: 20414 és el 22 de novembre de 2025. L'últim camp està reservat.
+
+Distingiu dues caducitats: la de la **contrasenya** (max, avís i inactiu: has de canviar-la) i la del **compte** (camp caducitat: no pots entrar de cap manera, encara que la contrasenya sigui bona).
+
+Permisos: a Debian és 640 i grup `shadow`, perquè `unix_chkpwd` el pugui llegir per comprovar contrasenyes sense ser root. No és 600.
+:::
+
 
 ## Com es guarda una contrasenya
 
@@ -168,6 +221,15 @@ ana:$y$j9T$fVGSkvTM...:20414:0:99999:7:::
 :::
 :::
 
+::: notes
+No es xifra: un hash no es pot desfer. Per comprovar una contrasenya es calcula el hash del que escriu l'usuari i es compara.
+
+La sal fa que dues persones amb la mateixa contrasenya tinguin hashos diferents, i que no serveixin taules precalculades. El cost fa que cada intent sigui lent: per a un usuari no es nota, però un atacant que en prova milions per segon sí que ho nota.
+
+El prefix diu l'algorisme. Si veieu `$1$`, és MD5: cal obligar a canviar-la. Debian fa servir yescrypt (`$y$`), que a més de lent necessita molta memòria i encareix els atacs amb GPU.
+:::
+
+
 ## On es tria l'algorisme
 
 ```bash
@@ -179,6 +241,14 @@ sudo grep prova /etc/shadow | cut -c1-20          # prova:$y$j9T$...
 
 -   Hi ha **dos llocs**, i guanya el que faci servir el programa: `passwd` i `chpasswd` passen per **PAM** (`yescrypt`); `login.defs` només s'aplica als programes que no fan servir PAM.
 -   Canviar l'algorisme no canvia els hashos existents: s'apliquen la propera vegada que l'usuari canviï la contrasenya.
+
+::: notes
+Feu la demo: `login.defs` diu SHA512, però el hash que es crea comença per `$y$`. La configuració que mana és la de PAM (`pam_unix ... yescrypt`), perquè `passwd` i `chpasswd` passen per PAM. `login.defs` només s'aplica als programes que no la fan servir.
+
+La lliçó d'administració: no n'hi ha prou amb llegir un fitxer de configuració; cal comprovar el resultat.
+
+Canviar l'algorisme no toca els hashos que ja existeixen: s'actualitzen quan cada usuari canvia la contrasenya.
+:::
 
 
 ## Desactivar un compte de debò
@@ -193,6 +263,15 @@ sudo grep prova /etc/shadow | cut -c1-20          # prova:$y$j9T$...
 
 -   La pàgina de manual de `passwd` ho diu: `-l` no desactiva el compte; l'usuari pot continuar entrant amb una clau SSH.
 -   Per a algú que marxa: `chage -E 0` + `nologin` + revisar `~/.ssh/authorized_keys`, `crontab -l -u` i els processos que tingui en marxa.
+
+::: notes
+És l'error d'administració més freqüent d'aquesta unitat. `passwd -l` només posa un `!` davant del hash: cap contrasenya no hi coincidirà, però una clau SSH no fa servir la contrasenya, i l'usuari continua entrant.
+
+`nologin` impedeix executar ordres, però encara permet obrir túnels amb `ssh -N -L`: pot fer servir la màquina per arribar a altres serveis de la xarxa.
+
+`chage -E 0` fa caducar el **compte**. `sshd` comprova el compte també quan s'entra amb clau, i per això sí que el bloqueja. Ho hem comprovat amb un servidor SSH real, i ho fareu al PRALAB. El motiu tècnic el veurem d'aquí a dues diapositives, amb els grups de PAM.
+:::
+
 
 # Què és PAM
 
@@ -220,6 +299,15 @@ ldd /usr/sbin/sshd | grep libpam        # sshd fa servir PAM
 ```
 :::
 
+::: notes
+AM separa les aplicacions dels mètodes d'autenticació. `sshd`, `login` o `sudo` no saben com es comprova una contrasenya: criden PAM, i PAM llegeix el fitxer del servei a `/etc/pam.d/` i executa els mòduls que hi diu.
+
+L'avantatge: passar de contrasenyes locals a LDAP, o afegir un segon factor, és editar un fitxer de text, sense recompilar res.
+
+Recordeu la diapositiva de NSS: PAM no diu quins usuaris existeixen. `ldd /usr/sbin/sshd | grep libpam` demostra que `sshd` fa servir PAM.
+:::
+
+
 ## Els quatre grups i quan es criden
 
 ::: nonincremental
@@ -233,6 +321,14 @@ ldd /usr/sbin/sshd | grep libpam        # sshd fa servir PAM
 
 -   **No** és una seqüència fixa: l'aplicació crida el grup que necessita. `password` només s'executa quan es canvia la contrasenya.
 -   **SSH amb clau**: `sshd` comprova la clau ell mateix i **no** executa `auth`, però sí `account` i `session`. Per això `chage -E 0` (que comprova `account`) bloqueja les claus i `passwd -l` no.
+
+::: notes
+Cada grup correspon a una funció que crida l'aplicació, i l'aplicació només crida la que necessita. No és una seqüència fixa: el grup `password` només s'executa quan es canvia la contrasenya.
+
+`auth` comprova la identitat. `account` decideix si pots entrar **ara** (compte caducat, horari, origen). `session` prepara la sessió (límits, directori, variables).
+
+Aquí hi ha l'explicació de la diapositiva de desactivar comptes: quan s'entra amb clau, `sshd` comprova la clau ell mateix i salta el grup `auth`, però continua executant `account`. `passwd -l` afecta la contrasenya (que es comprova a `auth`), i `chage -E 0` afecta el compte (que es comprova a `account`).
+:::
 
 
 ## Les paraules clau
@@ -250,6 +346,15 @@ ldd /usr/sbin/sshd | grep libpam        # sshd fa servir PAM
 Perquè l'usuari **no sàpiga quin mòdul ha fallat**: es demana la contrasenya i el segon factor encara que el nom d'usuari no existeixi. `requisite` atura de seguida, i això pot revelar informació (per exemple, que l'usuari no existeix, perquè no es demana cap contrasenya).
 :::
 
+::: notes
+Els mòduls s'executen de dalt a baix, i la paraula clau decideix què fa el resultat de cada un.
+
+`required` és el més habitual: si falla, la pila continua però el resultat final ja serà fallada. `requisite` atura de seguida. `sufficient` acaba amb èxit si res abans no ha fallat. `optional` gairebé mai no decideix res.
+
+Insistiu en el requadre: `required` continua per **no donar pistes**. L'usuari no sap si ha fallat el nom, la contrasenya o el segon factor. `requisite` atura abans, i això es pot notar: si no es demana la contrasenya, l'atacant sap que ha fallat alguna condició prèvia. És al revés del que deien alguns materials antics.
+:::
+
+
 ## La pila real de Debian
 
 ```text
@@ -259,11 +364,19 @@ auth  requisite                   pam_deny.so
 auth  required                    pam_permit.so
 ```
 
--   La sintaxi `[valor=acció]` és la forma completa del control: `success=1` vol dir s**i té èxit, salta 1 línia**; `default=ignore`, *en qualsevol altre cas, no compta*.
+-   La sintaxi `[valor=acció]` és la forma completa del control: `success=1` vol dir **si té èxit, salta 1 línia**; `default=ignore`, *en qualsevol altre cas, no compta*.
 -   Contrasenya correcta → `success=1`: **salta** `pam_deny` → `pam_permit` → **èxit**.
 -   Contrasenya incorrecta → `ignore` → `pam_deny` (`requisite`) → **fallada immediata**.
 -   Per què tan complicat? Perquè `pam-auth-update` hi pot afegir mòduls (LDAP, 2FA) incrementant el salt (`success=2`...), i qualsevol camí que no salti acaba a `pam_deny`.
 -   `/etc/pam.d/sshd`, `sudo`, `login`... només fan `@include common-auth` (i `common-account`, `common-session`, `common-password`).
+
+::: notes
+Aquesta és la pila que fan servir tots els serveis de Debian a través de `@include common-auth`. Llegiu-la amb ells línia a línia.
+
+La sintaxi entre claudàtors és la forma completa de les paraules clau. `success=1` vol dir: si té èxit, salta una línia. Amb la contrasenya bona, es salta `pam_deny` i s'arriba a `pam_permit`: èxit. Amb la contrasenya dolenta, no es salta res, i `pam_deny` (`requisite`) fa fallar la pila.
+
+Per què no posar simplement `required pam_unix.so`? Perquè `pam-auth-update` hi pot afegir mòduls (LDAP, 2FA) canviant el salt, i qualsevol camí que no salti acaba sempre a `pam_deny`. Si es copia la pila sense el salt, `pam_deny` s'executa sempre i ningú no pot entrar.
+:::
 
 
 ## SSH i PAM
@@ -284,6 +397,14 @@ AuthenticationMethods publickey,keyboard-interactive
 Amb `auth [success=done new_authtok_reqd=done default=ignore] pam_google_authenticator.so` **després** de `@include common-auth`, un codi **incorrecte** s'ignora i, si la contrasenya era bona, s'entra igualment. La línia correcta és `auth required pam_google_authenticator.so`.
 :::
 
+::: notes
+Aquesta és la configuració per demanar clau **i** codi TOTP. `AuthenticationMethods publickey,keyboard-interactive` vol dir: primer la clau (la comprova `sshd`) i després el diàleg interactiu, que executa la pila `auth` de PAM i demana el que demanin els mòduls.
+
+`ChallengeResponseAuthentication` és el nom antic: el trobareu en molts tutorials. I `nullok` deixa entrar comptes sense contrasenya: no el poseu mai a la pila de SSH.
+
+L'error comú és real: és la línia que es feia servir a l'activitat de 2FA de l'any passat. Amb `default=ignore`, un codi erroni no compta, i si la contrasenya era bona, s'entra igualment. Ho hem comprovat: contrasenya correcta i codi `000000` donen èxit. La línia correcta és `auth required pam_google_authenticator.so`. Al PRALAB ho comprovareu vosaltres.
+:::
+
 
 ## Resum
 
@@ -294,3 +415,4 @@ Amb `auth [success=done new_authtok_reqd=done default=ignore] pam_google_authent
 -   Desactivar: `chage -E 0`, no només `passwd -l` (les claus SSH no passen per `auth`, però sí per `account`).
 -   PAM: `required` amaga quin mòdul falla; `requisite` atura de seguida; `sufficient` acaba amb èxit. Debian: `common-*` amb el salt `success=1` sobre `pam_deny`.
 :::
+
