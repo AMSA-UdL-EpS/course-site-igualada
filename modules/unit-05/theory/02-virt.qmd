@@ -137,7 +137,7 @@ docker image ls amsa        # compareu les dues mides
 ```
 
 -   `-y`: si cal instal·lar dependències, `apt-get` demana confirmació; sense ningú per respondre, avorta.
--   Tot en **un sol `RUN`**: si `rm` va en un altre `RUN`, les llistes d'`apt` queden a la capa anterior i la imatge no s'aprimeix (*whiteout*, 05c).
+-   Tot en **un sol `RUN`**: si `rm` va en un altre `RUN`, les llistes d'`apt` queden a la capa anterior i la imatge no es fa petita.
 -   Versió de la imatge base fixada (`trixie-slim`), no `latest`. I `CMD` en forma de llista (ho veurem aviat).
 
 ## La memòria cau de capes
