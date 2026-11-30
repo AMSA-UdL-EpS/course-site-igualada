@@ -1212,6 +1212,230 @@
     ]
   },
   {
+    "objectID": "modules/unit-05/theory/01-virt.html#objectius-de-la-sessió",
+    "href": "modules/unit-05/theory/01-virt.html#objectius-de-la-sessió",
+    "title": "Contenidors (I)",
+    "section": "Objectius de la sessió",
+    "text": "Objectius de la sessió\n\nObjectius d'Aprenentatge — En acabar la sessió, has de ser capaç de\n\nExplicar per què un contenidor és un procés Linux i no una màquina petita.\nIdentificar què aporta cada peça: espais de noms, cgroups v2, OverlayFS, capabilities i seccomp.\nConstruir un contenidor a mà amb unshare i chroot.\nExplicar per què root dins del contenidor és root al host, i què hi canvien els espais de noms d’usuari.\nComparar l’aïllament d’un contenidor amb el d’una VM.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#no-hi-ha-cap-objecte-contenidor-al-nucli",
+    "href": "modules/unit-05/theory/01-virt.html#no-hi-ha-cap-objecte-contenidor-al-nucli",
+    "title": "Contenidors (I)",
+    "section": "No hi ha cap objecte contenidor al nucli",
+    "text": "No hi ha cap objecte contenidor al nucli\n\n\n\nEl nucli de Linux no té cap crida create_container().\nUn contenidor és un procés (o un grup) normal, al qual s’apliquen diverses funcions del nucli:\n\n\n\n\n\nPeça\nControla\n\n\n\n\nEspais de noms\nQuè veu el procés\n\n\ncgroups\nQuants recursos pot fer servir\n\n\nSistema de fitxers arrel (OverlayFS)\nQuins fitxers té\n\n\nCapabilities, seccomp, LSM\nQuè pot fer",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#espais-de-noms",
+    "href": "modules/unit-05/theory/01-virt.html#espais-de-noms",
+    "title": "Contenidors (I)",
+    "section": "Espais de noms",
+    "text": "Espais de noms\nCada espai de noms dona al procés la seva pròpia còpia d’un recurs global:\n\n\n\n\n\n\n\n\nEspai\nAïlla\nDins del contenidor es veu…\n\n\n\n\npid\nNúmeros de procés\nEl primer procés és el PID 1\n\n\nmnt\nPunts de muntatge\nEl seu propi /\n\n\nnet\nInterfícies, rutes, ports\nNomés lo (i la interfície que li doni el motor)\n\n\nuts\nNom de la màquina\nEl seu propi hostname\n\n\nipc\nMemòria compartida i cues de System V/POSIX\nNomés els seus objectes\n\n\nuser\nUID i GID\nPot ser root (UID 0) sense ser-ho al host\n\n\ncgroup\nVista de /sys/fs/cgroup\nNomés el seu subarbre\n\n\ntime\nRellotges CLOCK_MONOTONIC i BOOTTIME\nUn temps d’arrencada propi\n\n\n\n\nExemple\nlsns                      # espais de noms del sistema i el primer procés de cadascun\nls -l /proc/$$/ns         # els de la shell actual\n\n\nReflexió\nImagina un contenidor i el host tenen el mateix número a uts, què passa si el contenidor canvia el nom de la màquina?",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#demo-un-contenidor-sense-docker",
+    "href": "modules/unit-05/theory/01-virt.html#demo-un-contenidor-sense-docker",
+    "title": "Contenidors (I)",
+    "section": "Demo: un contenidor sense Docker",
+    "text": "Demo: un contenidor sense Docker\n\nDebianAmazon Linux 2023\n\n\nmkdir -p rootfs/{bin,proc}\ncp /bin/busybox rootfs/bin/                        # apt install busybox-static\nfor c in sh ls ps hostname mount ip id; do ln -s busybox rootfs/bin/$c; done\n\nsudo unshare --pid --fork --uts --net --mount --ipc chroot rootfs /bin/sh\n# Dins:\nmount -t proc proc /proc\nhostname contenidor\nps          # PID 1 = /bin/sh\nip link     # només lo\n\n\nmkdir -p rootfs/{bin,proc}\nfor b in bash ls ps hostname mount ip id; do        # no hi ha busybox: copiem binaris\n  p=$(type -P $b) || { echo \"falta $b\"; continue; }\n  cp \"$p\" rootfs/bin/\n  for lib in $(ldd \"$p\" | grep -o '/[^ ]*'); do     # i les seves biblioteques\n    mkdir -p rootfs$(dirname $lib); cp $lib rootfs$lib\n  done\ndone\nln -sf bash rootfs/bin/sh\n\nsudo unshare --pid --fork --uts --net --mount --ipc chroot rootfs /bin/sh\n# Dins: mount -t proc proc /proc; hostname contenidor; ps; ip link\n\n\n\n\nDes d’una altra terminal del host, ps -ef mostra el /bin/sh amb un PID normal.\nFixeu-vos: no hem limitat cap recurs i el procés continua sent root. Encara no és un contenidor segur.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#cgroups-v2-quant-en-pot-fer-servir",
+    "href": "modules/unit-05/theory/01-virt.html#cgroups-v2-quant-en-pot-fer-servir",
+    "title": "Contenidors (I)",
+    "section": "cgroups v2: quant en pot fer servir",
+    "text": "cgroups v2: quant en pot fer servir\n\nUna jerarquia de directoris a /sys/fs/cgroup. Cada directori és un grup de processos, i els seus fitxers en fixen els límits.\n\n\n\n\n\n\n\n\n\n\nControlador\nFitxer\nExemple\n\n\n\n\nmemory\nmemory.max\n200M: si el grup el supera i no pot alliberar memòria, el nucli mata un procés del grup\n\n\ncpu\ncpu.max\n50000 100000: 50 ms de CPU cada 100 ms (mitja CPU)\n\n\npids\npids.max\n100: protecció contra una bomba de fork()\n\n\nio\nio.max\nLímit de bytes o operacions per segon en un dispositiu\n\n\ncpuset\ncpuset.cpus\nQuines CPU pot fer servir\n\n\n\n\n\nPodem testar-ho:\nsystemd-run --scope -p MemoryMax=200M -p CPUQuota=50% bash   # un grup temporal\ncat /sys/fs/cgroup/system.slice/*/memory.events               # oom_kill: quantes vegades\ndocker run --memory 200m --cpus 0.5 --pids-limit 100 ...      # el mateix, des de Docker",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#error-comú-cgroups-i-xarxa",
+    "href": "modules/unit-05/theory/01-virt.html#error-comú-cgroups-i-xarxa",
+    "title": "Contenidors (I)",
+    "section": "Error comú: cgroups i xarxa",
+    "text": "Error comú: cgroups i xarxa\n\nError Comú — Els cgroups no limiten l'ample de banda de xarxa\ncgroups v2 no té cap controlador de xarxa. Per limitar l’ample de banda d’un contenidor cal fer servir el control de trànsit del nucli (tc) sobre la seva interfície, o eines del motor de contenidors o de l’orquestrador que ho fan per sota.\n\n\ncgroups v1 tenia net_cls i net_prio, però només etiquetaven el trànsit perquè tc o el tallafoc el tractessin; no limitaven res per si sols.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#overlayfs-quins-fitxers-té",
+    "href": "modules/unit-05/theory/01-virt.html#overlayfs-quins-fitxers-té",
+    "title": "Contenidors (I)",
+    "section": "OverlayFS: quins fitxers té",
+    "text": "OverlayFS: quins fitxers té\nmkdir lower upper work merged\necho base &gt; lower/a.txt; echo base &gt; lower/b.txt\nsudo mount -t overlay overlay -o lowerdir=lower,upperdir=upper,workdir=work merged\necho canvi &gt; merged/a.txt; rm merged/b.txt; echo nou &gt; merged/c.txt\nls -l upper\n\n-rw-r--r-- 1 root root    6 a.txt      ← còpia modificada (copy-up)\nc--------- 2 root root 0, 0 b.txt      ← whiteout: \"b.txt està esborrat\"\n-rw-r--r-- 1 root root    4 c.txt      ← fitxer nou\n\n\nlower no canvia mai: diversos contenidors poden compartir les mateixes capes inferiors.\nModificar un fitxer gran de la capa inferior el copia sencer a la superior (copy-up) la primera vegada.\nÉs la mateixa idea que les imatges base de qcow2, però a nivell de fitxer en lloc de bloc.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#root-dins-és-root-fora",
+    "href": "modules/unit-05/theory/01-virt.html#root-dins-és-root-fora",
+    "title": "Contenidors (I)",
+    "section": "Root dins és root fora",
+    "text": "Root dins és root fora\n\nSense espai de noms d’usuari, el procés del contenidor té UID 0 al host.\nEls espais de noms li amaguen coses, però el que pugui tocar, ho toca com a root:\n\n\ndocker run --rm -v /tmp/dades:/dades img sh -c 'echo x &gt; /dades/f.txt'\nls -l /tmp/dades/f.txt          # -rw-r--r-- 1 root root ... f.txt\ndocker run --rm -it -v /:/host img chroot /host   # una shell de root al host\n\n\nError Comú — El grup docker equival a ser root\nQui pot parlar amb el daemon de Docker (/var/run/docker.sock) pot muntar / del host dins d’un contenidor. Afegir un usuari al grup docker és donar-li root. I chmod g+rw /var/run/docker.sock no cal: el socket ja és root:docker amb permisos 660.\n\n\nReflexió\nSi estic al grup docker però no tinc sudo, quin és el camí més curt per ser root?",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#capabilities-i-seccomp-el-que-no-pot-fer-root",
+    "href": "modules/unit-05/theory/01-virt.html#capabilities-i-seccomp-el-que-no-pot-fer-root",
+    "title": "Contenidors (I)",
+    "section": "Capabilities i seccomp: el que no pot fer root",
+    "text": "Capabilities i seccomp: el que no pot fer root\n\nLinux divideix els poders de root en unes 40 capabilities. Docker en dona 14 per defecte:\n\n\ndocker run --rm img grep CapEff /proc/self/status     # 00000000a80425fb\ncapsh --decode=00000000a80425fb\n# cap_chown, cap_dac_override, cap_fowner, cap_fsetid, cap_kill, cap_setgid, cap_setuid,\n# cap_setpcap, cap_net_bind_service, cap_net_raw, cap_sys_chroot, cap_mknod,\n# cap_audit_write, cap_setfcap\n\n\nSense CAP_NET_ADMIN, ip link add ... falla amb Operation not permitted. Sense CAP_SYS_ADMIN, no pot muntar sistemes de fitxers.\nseccomp: un filtre de crides al sistema. El perfil per defecte de Docker en bloqueja algunes desenes (kexec_load, reboot…).\nAppArmor/SELinux: regles d’accés obligatòries a sobre de tot això.\n\n\nBona Pràctica — Principi del mínim privilegi\n--cap-drop ALL i afegir només el que calgui; --user 1000:1000; --read-only. Mai --privileged sense un motiu molt clar: desactiva gairebé totes aquestes proteccions.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#espais-de-noms-dusuari-i-contenidors-rootless",
+    "href": "modules/unit-05/theory/01-virt.html#espais-de-noms-dusuari-i-contenidors-rootless",
+    "title": "Contenidors (I)",
+    "section": "Espais de noms d’usuari i contenidors rootless",
+    "text": "Espais de noms d’usuari i contenidors rootless\n\nAmb un espai de noms d’usuari, el UID 0 de dins correspon a un usuari sense privilegis de fora:\n\n\n$ id                                   # al host: uid=1000(alu)\n$ unshare --user --map-root-user sh\n# id                                   # uid=0(root)\n# cat /proc/self/uid_map               #          0       1000          1\n# touch /etc/prova                     # Permission denied\n\n\nPodman (sense daemon) i Docker rootless executen tot el motor així: una fuita del contenidor dona, com a molt, els permisos de l’usuari.\nLimitacions: no es poden fer servir ports &lt; 1024 sense configurar-ho, alguns sistemes de fitxers no suporten la correspondència de UID, i el rendiment de xarxa és menor.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#el-preu-dels-espais-de-noms-dusuari",
+    "href": "modules/unit-05/theory/01-virt.html#el-preu-dels-espais-de-noms-dusuari",
+    "title": "Contenidors (I)",
+    "section": "El preu dels espais de noms d’usuari",
+    "text": "El preu dels espais de noms d’usuari\n\nDins del seu espai d’usuari, un usuari normal és root sobre el que és seu:\n\n\nExemple\n$ ip link add br0 type bridge                       # Operation not permitted\n$ unshare --user --map-root-user --net sh -c \\\n    'ip link add br0 type bridge && ip -br link'    # funciona: lo i br0\n\n\nEl pont només existeix al seu espai de xarxa, però per crear-lo ha arribat a codi del nucli (xarxa, tallafoc nf_tables…) que abans només podia tocar root.\n\n\nError Comú — Cas real: CVE-2024-1086\nUn error a nf_tables, present al nucli des del 2014, permetia a un usuari normal fer-se root. L’exploit públic necessitava un espai de noms d’usuari per arribar a nf_tables. Debian i Ubuntu, amb nuclis antics, eren vulnerables per defecte. La CISA en va confirmar l’ús en campanyes de ransomware (2025).\n\n\nBona Pràctica — Mitigacions\nNucli actualitzat, sobretot. Ubuntu restringeix amb AppArmor qui pot crear espais de noms d’usuari. En un servidor sense contenidors es poden desactivar (user.max_user_namespaces=0); amb contenidors, no.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#qui-crea-realment-el-contenidor",
+    "href": "modules/unit-05/theory/01-virt.html#qui-crea-realment-el-contenidor",
+    "title": "Contenidors (I)",
+    "section": "Qui crea realment el contenidor",
+    "text": "Qui crea realment el contenidor\ndocker (CLI) ──API──► dockerd ──► containerd ──► containerd-shim ──► runc ──► el vostre procés\n                       imatges,     cicle de         manté el             crea espais de noms,\n                       xarxes,      vida dels        procés quan          cgroups, pivot_root,\n                       volums       contenidors      runc acaba           i fa exec()\n\nrunc (o crun) és el runtime de baix nivell (especificació OCI): l’únic que parla amb el nucli per crear el contenidor, i després desapareix.\ncontainerd és el de nivell alt: descarrega imatges, prepara el sistema de fitxers i manté els contenidors.\nPodman no té daemon: la CLI crea el contenidor directament (amb conmon i crun).\nLXC/Incus: contenidors de sistema (amb init i serveis), més semblants a una VM lleugera.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#vm-o-contenidor",
+    "href": "modules/unit-05/theory/01-virt.html#vm-o-contenidor",
+    "title": "Contenidors (I)",
+    "section": "VM o contenidor?",
+    "text": "VM o contenidor?\n\n\n\n\n\n\n\n\n\nVM\nContenidor\n\n\n\n\nFrontera d’aïllament\nEl maquinari virtual (VT-x, EPT)\nLes funcions del nucli compartit\n\n\nUna vulnerabilitat del nucli…\n…afecta un convidat\n…afecta tots els contenidors i el host\n\n\nSistema operatiu\nQualsevol (Windows, BSD, un altre Linux)\nEl nucli del host\n\n\nArrencada\nSegons (un nucli sencer)\nMil·lisegons (un exec())\n\n\nMemòria per instància\nUn SO sencer\nNomés l’aplicació\n\n\n\n\nDocker a Mac i Windows executa una VM Linux amb un nucli Linux, i els contenidors van a dins. Per això les imatges són Linux.\nExisteixen contenidors Windows, amb un nucli Windows, però no poden executar imatges Linux (ni a l’inrevés).",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#experiment-temps-darrencada-ben-mesurat",
+    "href": "modules/unit-05/theory/01-virt.html#experiment-temps-darrencada-ben-mesurat",
+    "title": "Contenidors (I)",
+    "section": "Experiment: temps d’arrencada, ben mesurat",
+    "text": "Experiment: temps d’arrencada, ben mesurat\ntime docker run --rm debian:bookworm-slim true    # la imatge ja descarregada abans\nsystemd-analyze                                    # dins d'una VM acabada d'arrencar\n\ntrue acaba de seguida: es mesura només el cost de crear i destruir el contenidor.\nPer a la VM, systemd-analyze dona el temps de nucli + espai d’usuari, sense el firmware ni el carregador d’arrencada: compteu-lo també (cronòmetre).",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#exercici-diagnostica",
+    "href": "modules/unit-05/theory/01-virt.html#exercici-diagnostica",
+    "title": "Contenidors (I)",
+    "section": "Exercici: diagnostica",
+    "text": "Exercici: diagnostica\n\nExercici — Què ho explica?\n\nUn contenidor amb --memory 256m mor amb codi de sortida 137 quan processa un fitxer gran.\nip link add br0 type bridge falla dins d’un contenidor amb Operation not permitted, tot i que id diu uid=0(root).\nEsborrar un fitxer de 500 MB dins d’un contenidor no allibera espai del disc del host.\nUn usuari sense sudo, però al grup docker, edita /etc/shadow del host.\n\n\n\n\nSolució — Solució\n\nEl cgroup de memòria: ha superat memory.max i el nucli ha matat el procés (137 = 128 + 9, SIGKILL). docker inspect → OOMKilled: true.\nLi falta la capability CAP_NET_ADMIN: ser UID 0 no vol dir tenir tots els poders.\nEl fitxer era a una capa inferior d’OverlayFS: esborrar-lo crea un whiteout a la capa superior, però la inferior no canvia.\nEl grup docker és equivalent a root: docker run -v /:/host ....",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/01-virt.html#resum",
+    "href": "modules/unit-05/theory/01-virt.html#resum",
+    "title": "Contenidors (I)",
+    "section": "Resum",
+    "text": "Resum\n\nResum\n\nUn contenidor és un procés amb: espais de noms (què veu), cgroups (quant fa servir), un sistema de fitxers arrel (OverlayFS) i capabilities + seccomp + LSM (què pot fer).\ncgroups v2: memòria, CPU, pids, E/S. No limiten la xarxa.\nRoot dins és root fora sense espai de noms d’usuari. El grup docker equival a root. Rootless ho resol.\nrunc crea el contenidor; containerd el gestiona; Docker i Podman són la interfície.\nContenidor: nucli compartit, mil·lisegons. VM: nucli propi, aïllament de maquinari.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (I)"
+    ]
+  },
+  {
     "objectID": "modules/unit-02-arrancada/theory/01-arrancada.html#objectius-daprenentatge",
     "href": "modules/unit-02-arrancada/theory/01-arrancada.html#objectius-daprenentatge",
     "title": "Unitat 2 · Arrencada (Part 1)",
@@ -3746,6 +3970,216 @@
       "Unitat 2 · Arrancada",
       "Teoria",
       "Unitat 2 · Arrencada (Part 3)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#objectius-de-la-sessió",
+    "href": "modules/unit-05/theory/02-virt.html#objectius-de-la-sessió",
+    "title": "Contenidors (II)",
+    "section": "Objectius de la sessió",
+    "text": "Objectius de la sessió\n\nObjectius d'Aprenentatge — En acabar la sessió, has de ser capaç de\n\nDescriure una imatge OCI: capes, configuració, manifest i índex, identificats per digest.\nEscriure un Dockerfile i preveure quines capes crea i quines es reaprofiten de la memòria cau.\nExplicar la diferència entre la forma exec i la forma shell, i el problema del PID 1.\nFer servir multistage per separar construcció i execució, i saber quan val la pena.\nFixar versions amb etiquetes i digests, i publicar imatges en un registre.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#una-imatge-oci-per-dins",
+    "href": "modules/unit-05/theory/02-virt.html#una-imatge-oci-per-dins",
+    "title": "Contenidors (II)",
+    "section": "Una imatge OCI per dins",
+    "text": "Una imatge OCI per dins\ndocker pull debian:trixie-slim                # save no descarrega: la imatge ha de ser local\ndocker save debian:trixie-slim -o img.tar && tar tf img.tar\n# blobs/sha256/10af1d...   blobs/sha256/67b80c...   ...   index.json   manifest.json   oci-layout\n\n\n\n\n\n\n\nPeça\nQuè conté\n\n\n\n\nCapes\nFitxers .tar (al registre, comprimits): els canvis de cada pas respecte a l’anterior\n\n\nConfiguració\nJSON: Entrypoint, Cmd, Env, User, WorkingDir, arquitectura, historial\n\n\nManifest\nJSON: el digest de la configuració i la llista de digests de les capes, amb el seu tipus\n\n\nÍndex\nLlista de manifests, un per arquitectura (amd64, arm64…)\n\n\n\n\nTot s’identifica pel SHA-256 del contingut (digest). Si canvia un byte, canvia el digest.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#què-hi-ha-i-què-no-en-una-imatge-base",
+    "href": "modules/unit-05/theory/02-virt.html#què-hi-ha-i-què-no-en-una-imatge-base",
+    "title": "Contenidors (II)",
+    "section": "Què hi ha (i què no) en una imatge base",
+    "text": "Què hi ha (i què no) en una imatge base\n\nUna imatge debian o ubuntu conté l’espai d’usuari: bash, apt, biblioteques, fitxers de configuració.\nNo conté nucli, controladors, carregador d’arrencada ni systemd en marxa: el nucli és el del host.\nFROM scratch: una imatge buida. Les imatges oficials de Debian i Ubuntu es construeixen així:\n\n\nFROM scratch\nADD rootfs.tar.xz /          # ADD descomprimeix els .tar locals; COPY no\nCMD [\"bash\"]\n\n\nExercici — Mesureu-ho\ndocker pull debian:trixie-slim && docker image ls. Quant ocupa? Compareu-ho amb el .qcow2 d’una instal·lació mínima de Debian.\n\n\nExercici — Quantes capes té?\ndocker image inspect debian:trixie-slim -f '{{len .RootFS.Layers}}'   # 1\ndocker history debian:trixie-slim                                    # un sol pas amb mida\nPer què només una? Relacioneu-ho amb el Dockerfile de sobre.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#dockerfile-les-instruccions-bàsiques",
+    "href": "modules/unit-05/theory/02-virt.html#dockerfile-les-instruccions-bàsiques",
+    "title": "Contenidors (II)",
+    "section": "Dockerfile: les instruccions bàsiques",
+    "text": "Dockerfile: les instruccions bàsiques\n\n\n\n\n\n\n\n\nInstrucció\nFa\nCrea capa?\n\n\n\n\nFROM imatge:etiqueta\nImatge de partida\n–\n\n\nRUN ordre\nExecuta una ordre en construir\nSí\n\n\nCOPY origen destí\nCopia fitxers del context\nSí\n\n\nADD origen destí\nCom COPY, però descomprimeix .tar locals i accepta URL\nSí\n\n\nWORKDIR /app\nDirectori de treball de les instruccions següents i del contenidor\nNomés si crea el directori\n\n\nENV CLAU=valor\nVariable d’entorn\nNo\n\n\nUSER app\nUsuari amb què s’executa la resta i el contenidor\nNo\n\n\nEXPOSE 8000\nDocumenta el port. No l’obre!\nNo\n\n\nCMD / ENTRYPOINT\nQuè s’executa en arrencar el contenidor\nNo",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#un-primer-dockerfile-mal-fet",
+    "href": "modules/unit-05/theory/02-virt.html#un-primer-dockerfile-mal-fet",
+    "title": "Contenidors (II)",
+    "section": "Un primer Dockerfile… mal fet",
+    "text": "Un primer Dockerfile… mal fet\nFROM debian\nRUN apt-get update\nRUN apt-get install cowsay\nRUN rm -rf /var/lib/apt/lists/*\nCMD /usr/games/cowsay AMSA\ndocker build -t amsa:mal .        # el nom ha d'anar en minúscules\n\nDo you want to continue? [Y/n] Abort.\nERROR: failed to solve: process \"/bin/sh -c apt-get install cowsay\" did not complete successfully: exit code: 1\n\n\nReflexió\nHi afegim -y i ja construeix. Però quins altres problemes té aquest Dockerfile?",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#i-ben-fet",
+    "href": "modules/unit-05/theory/02-virt.html#i-ben-fet",
+    "title": "Contenidors (II)",
+    "section": "… i ben fet",
+    "text": "… i ben fet\nFROM debian:trixie-slim\nRUN apt-get update \\\n && apt-get install -y --no-install-recommends cowsay \\\n && rm -rf /var/lib/apt/lists/*\nCMD [\"/usr/games/cowsay\", \"AMSA\"]\ndocker build -t amsa:be .\ndocker history amsa:mal     # la capa d'apt-get update ocupa espai; la del rm, 0 B\ndocker image ls amsa        # compareu les dues mides\n\n-y: si cal instal·lar dependències, apt-get demana confirmació; sense ningú per respondre, avorta.\nTot en un sol RUN: si rm va en un altre RUN, les llistes d’apt queden a la capa anterior i la imatge no s’aprimeix (whiteout, 05c).\nVersió de la imatge base fixada (trixie-slim), no latest. I CMD en forma de llista (ho veurem aviat).",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#la-memòria-cau-de-capes",
+    "href": "modules/unit-05/theory/02-virt.html#la-memòria-cau-de-capes",
+    "title": "Contenidors (II)",
+    "section": "La memòria cau de capes",
+    "text": "La memòria cau de capes\n\nCada instrucció genera una capa. Si la instrucció i el que fa servir no han canviat, es reaprofita.\nQuan una capa canvia, totes les següents es tornen a construir.\n\n\n\nA\nFROM base\nCOPY missatge.txt /missatge.txt\nRUN instal·lar-dependencies   # 3 s\nCMD [\"cat\", \"/missatge.txt\"]\n\nB\nFROM base\nRUN instal·lar-dependencies   # 3 s\nCOPY missatge.txt /missatge.txt\nCMD [\"cat\", \"/missatge.txt\"]\n\n\nCanviem missatge.txt i tornem a construir: A triga 3,5 s (torna a instal·lar), B triga 0,3 s (RUN ... CACHED).\nRegla: primer el que canvia poc (dependències), al final el que canvia sovint (el codi).",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#el-context-i-.dockerignore",
+    "href": "modules/unit-05/theory/02-virt.html#el-context-i-.dockerignore",
+    "title": "Contenidors (II)",
+    "section": "El context i .dockerignore",
+    "text": "El context i .dockerignore\n\nEl context és el directori que passeu a docker build (el .). COPY . . copia tot el que hi hagi.\nSense .dockerignore, hi van a parar .git, .venv, node_modules, fitxers .env amb contrasenyes…\n\n\nExemple\necho \"DB_PASSWORD=secret\" &gt; .env\ndd if=/dev/zero of=dades.bin bs=1M count=200      # un fitxer gran que no cal\ndocker build -t app .                             # transferring context: 209.7MB\ndocker run --rm app cat .env                      # DB_PASSWORD=secret\n\n\n# .dockerignore\n.git\n.venv\n__pycache__\n.env\nDockerfile\n.dockerignore\n\n\nBona Pràctica — Patró per a una aplicació Python\nFROM python:3.13-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\nUSER nobody\nCMD [\"python\", \"main.py\"]",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#forma-exec-forma-shell-i-el-pid-1",
+    "href": "modules/unit-05/theory/02-virt.html#forma-exec-forma-shell-i-el-pid-1",
+    "title": "Contenidors (II)",
+    "section": "Forma exec, forma shell i el PID 1",
+    "text": "Forma exec, forma shell i el PID 1\n\nCMD [\"sleep\", \"1000\"] (exec): el procés és el PID 1.\nCMD sleep 1000 (shell): el PID 1 és /bin/sh -c \"sleep 1000\".\nEl nucli no aplica l’acció per defecte de SIGTERM al PID 1 d’un espai de noms: si el programa no té cap gestor, el senyal s’ignora.\n\n\n\n\n\n\n\n\n\n\nProva (docker stop)\nTemps\nCodi de sortida\n\n\n\n\nsleep com a PID 1\n10,1 s\n137 (SIGKILL als 10 s)\n\n\nsh -c \"...\" com a PID 1\n10,1 s\n137\n\n\ndocker run --init (docker-init és el PID 1)\n0,13 s\n143 (SIGTERM)\n\n\n\n\n\nSolucions: forma exec; exec al final dels scripts d’arrencada; --init (o tini) si el programa no gestiona senyals ni recull zombis.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#cmd-o-entrypoint",
+    "href": "modules/unit-05/theory/02-virt.html#cmd-o-entrypoint",
+    "title": "Contenidors (II)",
+    "section": "CMD o ENTRYPOINT?",
+    "text": "CMD o ENTRYPOINT?\n\n\n\n\n\n\n\n\nDockerfile\ndocker run img\ndocker run img --help\n\n\n\n\nCMD [\"python\", \"app.py\"]\npython app.py\n--help (substitueix el CMD: error)\n\n\nENTRYPOINT [\"python\", \"app.py\"]\npython app.py\npython app.py --help\n\n\nENTRYPOINT [\"python\", \"app.py\"] + CMD [\"--port\", \"8000\"]\npython app.py --port 8000\npython app.py --help\n\n\n\n\nENTRYPOINT: el programa que és el contenidor. CMD: els arguments per defecte (que l’usuari pot canviar).\ndocker run --entrypoint sh img permet entrar en una imatge amb ENTRYPOINT per depurar-la.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#multistage-construir-en-una-imatge-executar-en-una-altra",
+    "href": "modules/unit-05/theory/02-virt.html#multistage-construir-en-una-imatge-executar-en-una-altra",
+    "title": "Contenidors (II)",
+    "section": "Multistage: construir en una imatge, executar en una altra",
+    "text": "Multistage: construir en una imatge, executar en una altra\nFROM gcc:14 AS build\nWORKDIR /src\nCOPY hola.c .\nRUN gcc -O2 -static -o hola hola.c\n\nFROM scratch\nCOPY --from=build /src/hola /hola\nCMD [\"/hola\"]\n\nLa primera etapa té el compilador (centenars de MB). La imatge final només té el binari: la capa fa 791 kB.\nNo hi ha shell ni gestor de paquets: menys superfície d’atac, però també menys eines per depurar.\nPer a Python el guany és menor: no hi ha binari a extreure, i el que més pesa és la imatge base. Triar -slim en lloc de la imatge completa sol estalviar més que el multistage. Sí que ajuda si cal un compilador per instal·lar alguna dependència.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#etiquetes-i-digests",
+    "href": "modules/unit-05/theory/02-virt.html#etiquetes-i-digests",
+    "title": "Contenidors (II)",
+    "section": "Etiquetes i digests",
+    "text": "Etiquetes i digests\n\nEtiqueta (python:3.13-slim, myuser/api:v1.2): un nom mòbil. El propietari la pot apuntar a una imatge nova en qualsevol moment.\nlatest és només l’etiqueta per defecte: no vol dir “la més nova”.\nDigest (python@sha256:...): el hash del contingut. Sempre és la mateixa imatge.\n\n\ndocker pull python:3.13-slim\ndocker image inspect python:3.13-slim -f '{{.RepoDigests}}'   # buit en imatges que només heu construït\ndocker run python@sha256:&lt;digest&gt;      # reproduïble: no canviarà mai\n\n\nBona Pràctica — A producció\nEtiquetes amb versió completa per llegir-les (3.13.N-slim-trixie) i digest per desplegar: FROM python:3.13-slim@sha256:.... Actualitzar vol dir canviar el digest conscientment, no esperar que l’etiqueta canviï sola.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#registres-i-arquitectures",
+    "href": "modules/unit-05/theory/02-virt.html#registres-i-arquitectures",
+    "title": "Contenidors (II)",
+    "section": "Registres i arquitectures",
+    "text": "Registres i arquitectures\n\nUn registre guarda imatges: Docker Hub, GHCR, ECR (laboratori), o un de propi (registry:3).\nEl nom porta el registre: docker.io/library/python:3.13, ghcr.io/usuari/api:v1, &lt;compte&gt;.dkr.ecr.us-east-1.amazonaws.com/api:v1.\ndocker login, docker tag, docker push, docker pull.\nUna imatge amd64 en un host arm64 dona exec format error:\n\nconstruir per a diverses arquitectures: docker buildx build --platform linux/amd64,linux/arm64;\no executar-la emulada amb qemu-user i binfmt_misc: el mateix que vau fer amb qemu-arm a la unitat 01, ara automàtic.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#exercici-arregla-aquest-dockerfile",
+    "href": "modules/unit-05/theory/02-virt.html#exercici-arregla-aquest-dockerfile",
+    "title": "Contenidors (II)",
+    "section": "Exercici: arregla aquest Dockerfile",
+    "text": "Exercici: arregla aquest Dockerfile\n\nExercici — Troba els problemes (n'hi ha almenys sis)\nFROM python\nCOPY . .\nRUN apt update\nRUN apt install curl\nRUN pip install -r requirements.txt\nRUN rm -rf /root/.cache\nEXPOSE 8000\nCMD python app.py\n\n\n\nSolució — Solució\n\nFROM python sense etiqueta (és latest) i la imatge completa: millor python:3.13-slim.\nSense WORKDIR: el codi es copia a /, barrejat amb el sistema.\nCOPY . . abans d’instal·lar: qualsevol canvi al codi torna a instal·lar-ho tot. Primer requirements.txt.\nSense .dockerignore: copia .git, .venv, .env…\napt install sense -y: falla (i en scripts, apt-get). update i install en RUN separats: la capa d’update pot quedar desfasada a la memòria cau. I no es netegen les llistes d’apt.\nrm -rf /root/.cache en un RUN a part no redueix la mida: millor pip install --no-cache-dir.\nCMD en forma shell: el SIGTERM no arriba a Python. Millor CMD [\"python\", \"app.py\"], i que l’aplicació gestioni SIGTERM (o --init).\nS’executa com a root: afegir USER.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/02-virt.html#resum",
+    "href": "modules/unit-05/theory/02-virt.html#resum",
+    "title": "Contenidors (II)",
+    "section": "Resum",
+    "text": "Resum\n\nResum\n\nImatge OCI = capes + configuració + manifest (+ índex per a diverses arquitectures), tot per digest.\nDockerfile: RUN, COPY i ADD creen capes; la resta, gairebé tot metadades. EXPOSE no obre res.\nMemòria cau: el que canvia poc, a dalt. Esborrar en una capa posterior no aprima la imatge.\nForma exec o --init: si no, docker stop triga 10 s. ENTRYPOINT = el programa, CMD = els arguments.\nMultistage: compilar en una imatge, executar el binari en una altra (scratch).\nEtiqueta = nom mòbil; digest = contingut fix.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (II)"
     ]
   },
   {
