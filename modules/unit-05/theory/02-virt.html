@@ -390,7 +390,7 @@ Jordi Mateo Fornés
 <span id="cb8-3"><a aria-label="3"></a><span class="ex">docker</span> image ls amsa        <span class="co"># compareu les dues mides</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <ul>
 <li class="fragment"><code>-y</code>: si cal instal·lar dependències, <code>apt-get</code> demana confirmació; sense ningú per respondre, avorta.</li>
-<li class="fragment">Tot en <strong>un sol <code>RUN</code></strong>: si <code>rm</code> va en un altre <code>RUN</code>, les llistes d’<code>apt</code> queden a la capa anterior i la imatge no s’aprimeix (<em>whiteout</em>, 05c).</li>
+<li class="fragment">Tot en <strong>un sol <code>RUN</code></strong>: si <code>rm</code> va en un altre <code>RUN</code>, les llistes d’<code>apt</code> queden a la capa anterior i la imatge no es fa petita.</li>
 <li class="fragment">Versió de la imatge base fixada (<code>trixie-slim</code>), no <code>latest</code>. I <code>CMD</code> en forma de llista (ho veurem aviat).</li>
 </ul>
 </section>

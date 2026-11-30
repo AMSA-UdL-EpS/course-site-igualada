@@ -4047,7 +4047,7 @@
     "href": "modules/unit-05/theory/02-virt.html#i-ben-fet",
     "title": "Contenidors (II)",
     "section": "… i ben fet",
-    "text": "… i ben fet\nFROM debian:trixie-slim\nRUN apt-get update \\\n && apt-get install -y --no-install-recommends cowsay \\\n && rm -rf /var/lib/apt/lists/*\nCMD [\"/usr/games/cowsay\", \"AMSA\"]\ndocker build -t amsa:be .\ndocker history amsa:mal     # la capa d'apt-get update ocupa espai; la del rm, 0 B\ndocker image ls amsa        # compareu les dues mides\n\n-y: si cal instal·lar dependències, apt-get demana confirmació; sense ningú per respondre, avorta.\nTot en un sol RUN: si rm va en un altre RUN, les llistes d’apt queden a la capa anterior i la imatge no s’aprimeix (whiteout, 05c).\nVersió de la imatge base fixada (trixie-slim), no latest. I CMD en forma de llista (ho veurem aviat).",
+    "text": "… i ben fet\nFROM debian:trixie-slim\nRUN apt-get update \\\n && apt-get install -y --no-install-recommends cowsay \\\n && rm -rf /var/lib/apt/lists/*\nCMD [\"/usr/games/cowsay\", \"AMSA\"]\ndocker build -t amsa:be .\ndocker history amsa:mal     # la capa d'apt-get update ocupa espai; la del rm, 0 B\ndocker image ls amsa        # compareu les dues mides\n\n-y: si cal instal·lar dependències, apt-get demana confirmació; sense ningú per respondre, avorta.\nTot en un sol RUN: si rm va en un altre RUN, les llistes d’apt queden a la capa anterior i la imatge no es fa petita.\nVersió de la imatge base fixada (trixie-slim), no latest. I CMD en forma de llista (ho veurem aviat).",
     "crumbs": [
       "Inici",
       "Temari",
