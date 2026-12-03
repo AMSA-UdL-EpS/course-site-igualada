@@ -1,0 +1,319 @@
+---
+title: "Laboratori: Primers passos amb Docker"
+subtitle: "Unitat 5 · Contenidors"
+---
+
+En aquest laboratori fareu servir Docker pas a pas a una instància EC2 amb **Amazon Linux 2023**: executareu contenidors, construireu imatges, compartireu fitxers, publicareu ports i pujareu una imatge a un registre. Cada pas enllaça amb el que hem vist a les sessions de teoria *Contenidors (I)* i *Contenidors (II)*.
+
+::: {.callout-note title="Com funciona aquesta guia"}
+-   Feu els passos **en ordre**: cada un parteix de l'anterior.
+-   Els blocs de codi són per copiar i executar. Les sortides que s'hi mostren són orientatives: les vostres poden tenir números, identificadors o mides diferents.
+-   Les **preguntes** marcades amb ✏️ són les que heu de respondre a la memòria. Les respostes estan amagades: intenteu respondre abans de mirar-les.
+:::
+
+## 0. Preparació
+
+**Requisits**
+
+-   Una instància EC2 amb Amazon Linux 2023 (una `t3.small` o similar és suficient) i 16 GB de disc.
+-   Accés per SSH com a `ec2-user`.
+-   Per al pas 9, una regla al *security group* que permeti el port TCP 8080 des de la vostra IP.
+
+Creeu un directori de treball:
+
+``` bash
+mkdir -p ~/lab-docker && cd ~/lab-docker
+```
+
+## 1. Instal·lar Docker
+
+``` bash
+sudo dnf install -y docker
+sudo systemctl enable --now docker
+docker --version
+```
+
+Per ara, només root pot fer servir Docker:
+
+``` bash
+docker ps        # permission denied ... /var/run/docker.sock
+sudo docker ps   # funciona
+```
+
+Afegiu el vostre usuari al grup `docker` i obriu una sessió nova perquè el canvi tingui efecte (o feu `newgrp docker`, que obre una shell nova amb el grup):
+
+``` bash
+sudo usermod -aG docker ec2-user
+exit             # i torneu a entrar per SSH
+docker run hello-world
+```
+
+## 2. El primer contenidor
+
+``` bash
+docker run debian:trixie-slim echo "Hola des d'un contenidor"
+```
+
+La primera vegada veureu `Unable to find image ... locally` i com es descarrega la imatge. Torneu-ho a executar: ara surt de seguida.
+
+``` bash
+docker ps        # contenidors en marxa
+docker ps -a     # tots, també els aturats
+docker image ls  # imatges descarregades
+```
+
+Cada `docker run` ha creat un contenidor nou, que s'ha aturat quan `echo` ha acabat. Per no anar acumulant contenidors aturats, feu servir `--rm`:
+
+``` bash
+docker run --rm debian:trixie-slim echo "Aquest s'esborra en acabar"
+docker container prune -f   # esborra els aturats d'abans
+```
+
+**Pregunta.** Què ha fet Docker, pas a pas, quan heu executat el primer `docker run`? Per què el contenidor s'atura sol?
+
+::: {.callout-tip collapse="true" title="Resposta"}
+1.  Ha buscat la imatge localment i, com que no hi era, l'ha descarregada de Docker Hub (`docker.io/library/debian:trixie-slim`).
+2.  Ha creat el contenidor: una capa d'escriptura d'OverlayFS sobre la imatge, espais de noms nous i un cgroup.
+3.  Hi ha executat `echo` com a PID 1.
+4.  Quan `echo` ha acabat, el PID 1 ha mort, i amb ell el contenidor. **Un contenidor viu exactament el que viu el seu procés principal.**
+:::
+
+## 3. Un contenidor interactiu
+
+``` bash
+docker run -it --name explora debian:trixie-slim bash
+```
+
+`-i` manté l'entrada estàndard oberta i `-t` assigna un terminal. Ara sou dins. Proveu:
+
+``` bash
+echo $$                 # quin PID té aquesta shell?
+ls /proc | head         # quants processos hi ha?
+hostname
+cat /etc/os-release
+uname -r
+ps                      # existeix?
+exit
+```
+
+Des del host, mireu-ne l'estat i torneu-hi a entrar:
+
+``` bash
+docker ps -a --filter name=explora
+docker start -ai explora
+exit
+docker rm explora
+```
+
+## 4. Contenidors en segon pla
+
+``` bash
+docker run -d --name rellotge debian:trixie-slim \
+  sh -c 'while true; do date; sleep 2; done'
+docker ps
+docker logs -f rellotge          # Ctrl+C per sortir (el contenidor continua)
+```
+
+Entreu-hi amb `exec`, que obre un procés **nou** dins del contenidor:
+
+``` bash
+docker exec -it rellotge bash
+cat /proc/1/cmdline | tr '\0' ' '; echo
+exit
+```
+
+Ara atureu-lo i mesureu quant triga:
+
+``` bash
+time docker stop rellotge
+docker rm rellotge
+```
+
+Repetiu-ho afegint `--init` al `docker run` i compareu els temps.
+
+**Pregunta.** Quin procés és el PID 1 del contenidor `rellotge`? Per què `docker stop` triga uns 10 segons sense `--init`, i gairebé res amb `--init`?
+
+::: {.callout-tip collapse="true" title="Resposta"}
+El PID 1 és `sh -c 'while true; ...'`. `docker stop` envia `SIGTERM` i, si el procés no s'ha aturat en 10 segons, `SIGKILL`. El nucli **no aplica l'acció per defecte de `SIGTERM` al PID 1** d'un espai de noms: com que `sh` no hi té cap gestor, l'ignora, i Docker l'acaba matant als 10 s. Amb `--init`, el PID 1 és `docker-init`, que reenvia el `SIGTERM` a `sh`; com que `sh` ja no és el PID 1, l'acció per defecte el mata de seguida.
+
+`docker exec` no és cap màgia: crea un procés nou dins dels mateixos espais de noms i cgroup, igual que `nsenter`.
+:::
+
+## 5. La primera imatge
+
+``` bash
+mkdir -p ~/lab-docker/figlet && cd ~/lab-docker/figlet
+```
+
+Creeu un `Dockerfile`:
+
+``` dockerfile
+FROM debian:trixie-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends figlet \
+ && rm -rf /var/lib/apt/lists/*
+CMD ["figlet", "AMSA"]
+```
+
+``` bash
+docker build -t amsa .
+docker run --rm amsa
+docker run --rm amsa figlet "Hola"     # els arguments substitueixen el CMD
+docker history amsa
+```
+
+``` text
+    _    __  __ ____    _
+   / \  |  \/  / ___|  / \
+  / _ \ | |\/| \___ \ / _ \
+ / ___ \| |  | |___) / ___ \
+/_/   \_\_|  |_|____/_/   \_\
+```
+
+::: {.callout-note title="Ouch! Com és que instal·lem sense `sudo`?"}
+Les ordres de `RUN` s'executen com a **root** dins del contenidor de construcció. Això no és cap problema mentre es construeix, però recordeu que, sense espai de noms d'usuari, **root dins és root fora**. Per això, a la imatge final, convé canviar d'usuari amb `USER` (ho fareu al pas 7).
+:::
+
+**Pregunta.** Quantes capes noves afegeix aquest Dockerfile a `debian:trixie-slim`? Quina ocupa espai? Per què l'`apt-get update`, l'`install` i el `rm` van en un sol `RUN`?
+
+::: {.callout-tip collapse="true" title="Resposta"}
+Només el `RUN` crea una capa amb fitxers; `CMD` és una metadada (a `docker history` surt amb 0 B). Les tres ordres van en un sol `RUN` perquè, si el `rm` anés en un `RUN` posterior, les llistes d'`apt` quedarien a la capa anterior i el `rm` només les amagaria (*whiteout*): la imatge no seria més petita.
+:::
+
+## 6. Copiar fitxers i la memòria cau de capes
+
+Volem que `figlet` mostri un missatge d'un fitxer:
+
+``` bash
+echo "Hola AMSA" > missatge.txt
+```
+
+Creeu dos Dockerfiles amb les mateixes instruccions en ordre diferent:
+
+::: {.columns}
+::: {.column width="50%"}
+`Dockerfile.a`
+
+``` dockerfile
+FROM debian:trixie-slim
+COPY missatge.txt /missatge.txt
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends figlet \
+ && rm -rf /var/lib/apt/lists/*
+CMD ["sh", "-c", "figlet < /missatge.txt"]
+```
+:::
+::: {.column width="50%"}
+`Dockerfile.b`
+
+``` dockerfile
+FROM debian:trixie-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends figlet \
+ && rm -rf /var/lib/apt/lists/*
+COPY missatge.txt /missatge.txt
+CMD ["sh", "-c", "figlet < /missatge.txt"]
+```
+:::
+:::
+
+``` bash
+docker build -t missatge:a -f Dockerfile.a .
+docker build -t missatge:b -f Dockerfile.b .
+docker run --rm missatge:b
+```
+
+Ara canvieu el missatge i torneu a construir **mesurant el temps**:
+
+``` bash
+echo "Canvi de missatge" > missatge.txt
+time docker build -t missatge:a -f Dockerfile.a .
+time docker build -t missatge:b -f Dockerfile.b .
+```
+
+**Pregunta.** Quin dels dos es reconstrueix més ràpid? Quins passos surten de la memòria cau (`CACHED` o `Using cache`) a cada un? Formuleu la regla general.
+
+**Pregunta.** Per què el `CMD` porta `sh -c`? Què passaria amb `CMD ["figlet", "<", "/missatge.txt"]`?
+
+::: {.callout-tip collapse="true" title="Respostes"}
+**6.1.** El **B**. A l'A, el `COPY` ha canviat i, com que una capa invalida totes les següents, es torna a executar l'`apt-get`. Al B, l'`apt-get` va abans i surt de la memòria cau: només es refà el `COPY`. **Regla:** primer el que canvia poc (dependències), al final el que canvia sovint (codi, dades).
+
+**6.2.** La redirecció `<` és una funcionalitat de la **shell**. En forma *exec* no hi ha cap shell, i `figlet` rebria `<` i `/missatge.txt` com a text per dibuixar. Quan necessitem coses de la shell (redireccions, canonades, variables), cal cridar-la explícitament amb `sh -c`.
+:::
+
+## 7. Una aplicació Python
+
+``` bash
+mkdir -p ~/lab-docker/py && cd ~/lab-docker/py
+echo "Hola AMSA" > message.txt
+echo "pyfiglet==1.0.*" > requirements.txt
+cat > main.py <<'EOF'
+from pyfiglet import Figlet
+
+with open("message.txt") as f:
+    print(Figlet().renderText(f.read()))
+EOF
+```
+
+Sense contenidors, ho faríem amb un entorn virtual. Creeu-lo, perquè també és el que tindríeu en un projecte real:
+
+``` bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python main.py
+du -sh .venv
+```
+
+Ara construireu **quatre versions** de la imatge:
+
+**v1: la primera que ens surt**
+
+``` dockerfile
+FROM python
+COPY . .
+RUN pip install -r requirements.txt
+CMD python main.py
+```
+
+``` bash
+docker build -t pyapp:v1 . && docker run --rm pyapp:v1
+docker run --rm pyapp:v1 ls -la /.venv | head -3     # hi és?
+```
+
+**v2: amb `.dockerignore`**
+
+``` bash
+printf '.venv\n__pycache__\nDockerfile\n.dockerignore\n' > .dockerignore
+docker build -t pyapp:v2 .
+```
+
+**v3: amb l'ordre correcte per a la memòria cau**
+
+``` dockerfile
+FROM python
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY . .
+CMD python main.py
+```
+
+**v4: ben feta**
+
+``` dockerfile
+FROM python:3.13-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+USER nobody
+CMD ["python", "main.py"]
+```
+
+Per mesurar el temps de reconstrucció de cada versió: `echo "Canvi" > message.txt && time docker build -t pyapp:vN .`
+
+**Pregunta.** Per què no fem servir l'entorn virtual `.venv` dins del contenidor?
+
+::: {.callout-tip collapse="true" title="Resposta"}
+L'entorn virtual serveix per aïllar les dependències d'un projecte de les dels altres projectes i del sistema. Dins del contenidor ja hi ha aquest aïllament: només hi ha una aplicació. A més, el `.venv` del host està lligat al Python del host (3.9 a Amazon Linux 2023), no al de la imatge, i no funcionaria a dins.
+:::
+

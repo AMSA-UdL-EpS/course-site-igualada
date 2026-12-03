@@ -96,6 +96,9 @@ website:
               contents:
                 - modules/unit-05/theory/01-virt.qmd
                 - modules/unit-05/theory/02-virt.qmd
+            - section: Pralabs 
+              contents: 
+                - modules/unit-05/pralabs/01-virt.qmd
 
     - section: "Exàmens"
       contents:
