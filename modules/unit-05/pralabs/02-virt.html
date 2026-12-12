@@ -1,0 +1,2347 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Imatges i Dockerfile – Administració i Manteniment de Sistemes i Aplicacions</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../../">
+<link href="../../../exams/practics/practic1/s1/enu.html" rel="next">
+<link href="../../../modules/unit-05/pralabs/01-virt.html" rel="prev">
+<link href="../../../assets/logo.svg" rel="icon" type="image/svg+xml">
+<script src="../../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../../site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../../site_libs/bootstrap/bootstrap-0dc43869c7873faae5d867f14ec675b4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../../site_libs/bootstrap/bootstrap-dark-5b975124e26892d07d4795f2b16397f9.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../../site_libs/bootstrap/bootstrap-0dc43869c7873faae5d867f14ec675b4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../../index.html">
+    <span class="navbar-title">AMSA</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../../index.html"> 
+<span class="menu-text">Inici</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="https://guiadocent.udl.cat/html/2026-27_105013"> 
+<span class="menu-text">Guia docent</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/AMSA-UdL-EpS/course-site-igualada"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item">Temari</li><li class="breadcrumb-item">Unitat 5: Virtualització i Contenidors</li><li class="breadcrumb-item"><a href="../../../modules/unit-05/pralabs/01-virt.html">Pralabs</a></li><li class="breadcrumb-item"><a href="../../../modules/unit-05/pralabs/02-virt.html">Imatges i Dockerfile</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Section">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+      <a href="../../../index.html" class="sidebar-logo-link">
+      <img src="../../../assets/logo.png" alt="AMSA Logo" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="../../../assets/logo.png" alt="AMSA Logo" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
+      </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../course-info/presentation-slides.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Presentació del curs</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../course-info/contributions/contribute.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Contribueix al curs</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Temari</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Unitat 1 · Fonaments de l’Administració de Sistemes</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Fitxa de la unitat</span></a>
+  </div>
+</li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/theory/01-fonaments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 1 · Fonaments de l’Administració de Sistemes</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/activities/01-fonaments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Activitats tèoriques · Unitat 1</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/pralab/01-aws-introduction.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 1 · Laboratori de preparació i comandes bàsiques d’administració</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/pralab/02-aws-wordpress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 1 · Desplegament d’una aplicació web amb AWS</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Unitat 2 · Arrancada</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/theory/01-arrancada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 2 · Arrencada (Part 1)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/theory/02-arrancada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 2 · Arrencada (Part 2)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/theory/03-arrancada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 2 · Arrencada (Part 3)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/activities/01-systemd.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Serveis amb <code>systemd</code></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/01_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (I) · BIOS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/02_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (II) · UEFI</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/03_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (III) · De GRUB a Linux</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/04_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (IV) · Migració a LUKS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/05_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (IV) · Migració a LUKS (Part 2)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-10-label">Unitat 3 · Emmagatzematge</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-11" aria-controls="quarto-sidebar-section-11" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-11-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-11" aria-labelledby="quarto-sidebar-section-11-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/theory/01-raids.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 3 · RAIDs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/theory/02-lvm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 3 · Logical Volume Manager (LVM)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-12" aria-controls="quarto-sidebar-section-12" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-12-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-12" aria-labelledby="quarto-sidebar-section-12-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/activities/02-lvm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Gestió de volums lògics (LVM)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-13" aria-controls="quarto-sidebar-section-13" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-13-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-13" aria-labelledby="quarto-sidebar-section-13-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/pralabs/02-lvm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Emmagatzematge (II): LVM</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-14" aria-controls="quarto-sidebar-section-14" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-14-label">Unitat 4: Autenticació i Autorització</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-14" aria-labelledby="quarto-sidebar-section-14-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-15" aria-controls="quarto-sidebar-section-15" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-15-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-15" aria-labelledby="quarto-sidebar-section-15-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/theory/01-auth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Autenticació i autorització (I)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/theory/02-auth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Autenticació i autorització (II)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-16" aria-controls="quarto-sidebar-section-16" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-16-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-16" aria-labelledby="quarto-sidebar-section-16-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/activities/01-auth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Autenticació i autorització</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-17" aria-controls="quarto-sidebar-section-17" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-17-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-17" aria-labelledby="quarto-sidebar-section-17-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/pralabs/01-auth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">El senyor del sistema</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-18" aria-controls="quarto-sidebar-section-18" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-18-label">Unitat 5: Virtualització i Contenidors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-18" aria-labelledby="quarto-sidebar-section-18-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-19" aria-controls="quarto-sidebar-section-19" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-19-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-19" aria-labelledby="quarto-sidebar-section-19-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-05/theory/01-virt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Contenidors (I)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-05/theory/02-virt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Contenidors (II)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-20" aria-controls="quarto-sidebar-section-20" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-20-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-20" aria-labelledby="quarto-sidebar-section-20-label" class="collapse list-unstyled sidebar-section depth3 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-05/pralabs/01-virt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Laboratori: Primers passos amb Docker</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-05/pralabs/02-virt.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Imatges i Dockerfile</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-21" aria-controls="quarto-sidebar-section-21" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-21-label">Exàmens</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-21" aria-labelledby="quarto-sidebar-section-21-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-22" aria-controls="quarto-sidebar-section-22" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-22-label">Competencials</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-22" aria-labelledby="quarto-sidebar-section-22-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../exams/practics/practic1/s1/enu.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Examen simulacre: arrencada, initramfs i systemd</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../exams/practics/practic1/s2/enu.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Simulacre 2: snapshots i restauració d’un servidor</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#exercici-1-desmuntar-una-imatge" id="toc-exercici-1-desmuntar-una-imatge" class="nav-link active" data-scroll-target="#exercici-1-desmuntar-una-imatge">Exercici 1: Desmuntar una imatge</a></li>
+  <li><a href="#exercici-2-una-primera-imatge-amb-makefile" id="toc-exercici-2-una-primera-imatge-amb-makefile" class="nav-link" data-scroll-target="#exercici-2-una-primera-imatge-amb-makefile">Exercici 2: Una primera imatge amb Makefile</a></li>
+  <li><a href="#exercici-3-capes-que-no-saprimen" id="toc-exercici-3-capes-que-no-saprimen" class="nav-link" data-scroll-target="#exercici-3-capes-que-no-saprimen">Exercici 3: Capes que no s’aprimen</a></li>
+  <li><a href="#exercici-4-la-memòria-cau-de-capes" id="toc-exercici-4-la-memòria-cau-de-capes" class="nav-link" data-scroll-target="#exercici-4-la-memòria-cau-de-capes">Exercici 4: La memòria cau de capes</a></li>
+  <li><a href="#exercici-5-el-context-i-els-secrets" id="toc-exercici-5-el-context-i-els-secrets" class="nav-link" data-scroll-target="#exercici-5-el-context-i-els-secrets">Exercici 5: El context i els secrets</a></li>
+  <li><a href="#exercici-6-fitxers-del-host-copy-o-bind-mount" id="toc-exercici-6-fitxers-del-host-copy-o-bind-mount" class="nav-link" data-scroll-target="#exercici-6-fitxers-del-host-copy-o-bind-mount">Exercici 6: Fitxers del host: <code>COPY</code> o <em>bind mount</em></a></li>
+  <li><a href="#exercici-7-pid-1-i-senyals" id="toc-exercici-7-pid-1-i-senyals" class="nav-link" data-scroll-target="#exercici-7-pid-1-i-senyals">Exercici 7: PID 1 i senyals</a></li>
+  <li><a href="#exercici-8-cmd-i-entrypoint" id="toc-exercici-8-cmd-i-entrypoint" class="nav-link" data-scroll-target="#exercici-8-cmd-i-entrypoint">Exercici 8: <code>CMD</code> i <code>ENTRYPOINT</code></a></li>
+  <li><a href="#exercici-9-multistage-i-binaris-estàtics" id="toc-exercici-9-multistage-i-binaris-estàtics" class="nav-link" data-scroll-target="#exercici-9-multistage-i-binaris-estàtics">Exercici 9: Multistage i binaris estàtics</a></li>
+  <li><a href="#exercici-10-multistage-amb-go-i-el-parany-de-cgo" id="toc-exercici-10-multistage-amb-go-i-el-parany-de-cgo" class="nav-link" data-scroll-target="#exercici-10-multistage-amb-go-i-el-parany-de-cgo">Exercici 10: Multistage amb Go i el parany de CGO</a></li>
+  <li><a href="#exercici-11-contingut-estàtic-amb-nginx-i-multistage-amb-node" id="toc-exercici-11-contingut-estàtic-amb-nginx-i-multistage-amb-node" class="nav-link" data-scroll-target="#exercici-11-contingut-estàtic-amb-nginx-i-multistage-amb-node">Exercici 11: Contingut estàtic amb nginx i multistage amb Node</a></li>
+  <li><a href="#exercici-12-etiquetes-i-digests" id="toc-exercici-12-etiquetes-i-digests" class="nav-link" data-scroll-target="#exercici-12-etiquetes-i-digests">Exercici 12: Etiquetes i digests</a></li>
+  <li><a href="#exercici-13-un-registre-propi" id="toc-exercici-13-un-registre-propi" class="nav-link" data-scroll-target="#exercici-13-un-registre-propi">Exercici 13: Un registre propi</a></li>
+  <li><a href="#exercici-14-arquitectures" id="toc-exercici-14-arquitectures" class="nav-link" data-scroll-target="#exercici-14-arquitectures">Exercici 14: Arquitectures</a></li>
+  <li><a href="#exercici-15-arregla-i-mesura" id="toc-exercici-15-arregla-i-mesura" class="nav-link" data-scroll-target="#exercici-15-arregla-i-mesura">Exercici 15: Arregla i mesura</a></li>
+  <li><a href="#exercici-16-extra-contenidors-que-es-parlen" id="toc-exercici-16-extra-contenidors-que-es-parlen" class="nav-link" data-scroll-target="#exercici-16-extra-contenidors-que-es-parlen">Exercici 16 (extra): Contenidors que es parlen</a></li>
+  <li><a href="#repte-la-imatge-més-petita" id="toc-repte-la-imatge-més-petita" class="nav-link" data-scroll-target="#repte-la-imatge-més-petita">Repte: la imatge més petita</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item">Temari</li><li class="breadcrumb-item">Unitat 5: Virtualització i Contenidors</li><li class="breadcrumb-item"><a href="../../../modules/unit-05/pralabs/01-virt.html">Pralabs</a></li><li class="breadcrumb-item"><a href="../../../modules/unit-05/pralabs/02-virt.html">Imatges i Dockerfile</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">Imatges i Dockerfile</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Aquests exercicis acompanyen les diapositives <em>Contenidors (II)</em>. Es poden fer en una instància <strong>Amazon Linux 2023</strong> del laboratori o en una màquina <strong>Debian 13</strong>, amb Docker instal·lat i el vostre usuari al grup <code>docker</code>. Per a alguns exercicis cal <code>jq</code> (<code>sudo dnf install -y jq</code> o <code>sudo apt install jq</code>). Feu cada exercici en un directori buit propi.</p>
+<section id="exercici-1-desmuntar-una-imatge" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-1-desmuntar-una-imatge">Exercici 1: Desmuntar una imatge</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> pull debian:trixie-slim</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> save debian:trixie-slim <span class="at">-o</span> img.tar</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> img <span class="kw">&amp;&amp;</span> <span class="fu">tar</span> xf img.tar <span class="at">-C</span> img</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">jq</span> . img/manifest.json</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ol type="1">
+<li>A <code>manifest.json</code>, quin fitxer és la configuració i quins són les capes? Quantes capes té la imatge?</li>
+<li>Obriu la configuració amb <code>jq</code>. Què s’executa en arrencar un contenidor d’aquesta imatge? Per a quina arquitectura és?</li>
+<li>Executeu <code>sha256sum</code> sobre un fitxer qualsevol de <code>img/blobs/sha256/</code>. Què observeu? Què passaria si hi canviéssiu un sol byte?</li>
+<li>Mireu el contingut de la capa amb <code>tar tf img/blobs/sha256/&lt;capa&gt; | head</code>. Hi trobeu un nucli de Linux (<code>/boot/vmlinuz*</code>)? Per què?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>El camp <code>Config</code> apunta a un fitxer de <code>blobs/sha256/</code>, i <code>Layers</code> és la llista de capes. <code>debian:trixie-slim</code> té <strong>una</strong> sola capa, perquè el seu Dockerfile és <code>FROM scratch</code> + <code>ADD rootfs.tar.xz /</code> + <code>CMD</code>, i només l’<code>ADD</code> aporta fitxers.</li>
+<li>A <code>.config.Cmd</code> hi ha <code>["bash"]</code>. L’arquitectura és al camp <code>.architecture</code> (<code>amd64</code> o <code>arm64</code>, segons la màquina on l’hàgiu descarregada).</li>
+<li>El hash coincideix amb el nom del fitxer: el contingut s’identifica pel seu SHA-256 (<em>digest</em>). Si canvieu un byte, canvia el hash, el nom ja no hi correspon, i el motor rebutjaria la imatge perquè no podria verificar-la.</li>
+<li>No.&nbsp;La imatge només conté l’espai d’usuari (<code>bin</code>, <code>etc</code>, <code>usr</code>, <code>var</code>…). El nucli és el del host.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-2-una-primera-imatge-amb-makefile" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-2-una-primera-imatge-amb-makefile">Exercici 2: Una primera imatge amb Makefile</h2>
+<p>Donada aquesta API feta amb Falcon (<code>app.py</code>):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> falcon</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Item:</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, <span class="bu">id</span>, name):</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.<span class="bu">id</span> <span class="op">=</span> <span class="bu">id</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.name <span class="op">=</span> name</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> [Item(<span class="dv">1</span>, <span class="st">"Item 1"</span>), Item(<span class="dv">2</span>, <span class="st">"Item 2"</span>), Item(<span class="dv">3</span>, <span class="st">"Item 3"</span>)]</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> ItemListResource:</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> on_get(<span class="va">self</span>, req, resp):</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>        resp.media <span class="op">=</span> [{<span class="st">"id"</span>: i.<span class="bu">id</span>, <span class="st">"name"</span>: i.name} <span class="cf">for</span> i <span class="kw">in</span> items]</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> ItemResource:</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> on_get(<span class="va">self</span>, req, resp, item_id):</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>        item <span class="op">=</span> <span class="bu">next</span>((i <span class="cf">for</span> i <span class="kw">in</span> items <span class="cf">if</span> i.<span class="bu">id</span> <span class="op">==</span> <span class="bu">int</span>(item_id)), <span class="va">None</span>)</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> item:</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>            resp.media <span class="op">=</span> {<span class="st">"id"</span>: item.<span class="bu">id</span>, <span class="st">"name"</span>: item.name}</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>            resp.status <span class="op">=</span> falcon.HTTP_404</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>            resp.media <span class="op">=</span> {<span class="st">"error"</span>: <span class="st">"Item not found"</span>}</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> falcon.App()</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>app.add_route(<span class="st">"/items"</span>, ItemListResource())</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>app.add_route(<span class="st">"/items/</span><span class="sc">{item_id}</span><span class="st">"</span>, ItemResource())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>L’aplicació necessita <code>falcon</code> (versió 4.0) i <code>gunicorn</code> (versió 23), i s’executa amb <code>gunicorn -b 0.0.0.0:8000 app:app</code>.</p>
+<ol type="1">
+<li>Escriviu el <code>requirements.txt</code>, un Dockerfile i un <code>Makefile</code> amb els objectius <code>build</code>, <code>run</code>, <code>stop</code> i <code>logs</code>.</li>
+<li>Comproveu-ho amb <code>make build &amp;&amp; make run</code>, <code>curl localhost:8000/items</code> i <code>curl -i localhost:8000/items/7</code>.</li>
+<li>Feu <code>make run</code> dues vegades seguides. Què passa? Com ho arreglaríeu al <code>Makefile</code>?</li>
+<li>Canvieu el nom d’un ítem a <code>app.py</code> i torneu a fer <code>make build</code>. Quins passos surten de la memòria cau? Per què?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<pre class="text"><code># requirements.txt
+falcon==4.0.*
+gunicorn==23.*</code></pre>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.13-slim</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> requirements.txt .</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">pip</span> install <span class="at">--no-cache-dir</span> <span class="at">-r</span> requirements.txt</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> app.py .</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kw">USER</span> nobody</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="kw">EXPOSE</span> 8000</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"gunicorn"</span>, <span class="st">"-b"</span>, <span class="st">"0.0.0.0:8000"</span>, <span class="st">"app:app"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode makefile code-with-copy"><code class="sourceCode makefile"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="dt">IMAGE_NAME</span><span class="ch">=</span><span class="st">falcon-api</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="dt">CONTAINER_NAME</span><span class="ch">=</span><span class="st">falcon-api</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="ot">.PHONY:</span><span class="dt"> build run stop logs</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="dv">build:</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="er">    </span>docker build -t <span class="ch">$(</span><span class="dt">IMAGE_NAME</span><span class="ch">)</span> .</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="dv">run:</span><span class="dt"> stop</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="er">    </span>docker run -d --name <span class="ch">$(</span><span class="dt">CONTAINER_NAME</span><span class="ch">)</span> -p 8000:8000 <span class="ch">$(</span><span class="dt">IMAGE_NAME</span><span class="ch">)</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="dv">stop:</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="er">    </span><span class="ch">-</span><span class="fu">docker rm -f </span><span class="ch">$(</span><span class="dt">CONTAINER_NAME</span><span class="ch">)</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="dv">logs:</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="er">    </span>docker logs -f <span class="ch">$(</span><span class="dt">CONTAINER_NAME</span><span class="ch">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Les línies de les ordres d’un <code>Makefile</code> han de començar amb un <strong>tabulador</strong>, no amb espais. Si no, <code>make</code> dona <code>missing separator</code>.</p>
+<ol type="1">
+<li>Vegeu els fitxers de sobre.</li>
+<li><code>/items</code> retorna la llista en JSON. <code>/items/7</code> retorna <code>404 Not Found</code> amb <code>{"error": "Item not found"}</code>.</li>
+<li>El segon <code>docker run</code> falla perquè ja hi ha un contenidor amb aquest nom. Per això, al <code>Makefile</code> de sobre <code>run</code> depèn de <code>stop</code>. El <code>-</code> del davant de <code>docker rm -f</code> fa que <code>make</code> no s’aturi si el contenidor no existeix.</li>
+<li>Només es refà el <code>COPY app.py</code> (i res més després). L’<code>pip install</code> surt <code>CACHED</code>, perquè <code>requirements.txt</code> es copia i s’instal·la <strong>abans</strong> que el codi.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-3-capes-que-no-saprimen" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-3-capes-que-no-saprimen">Exercici 3: Capes que no s’aprimen</h2>
+<p>Construïu les dues versions de les diapositives, <code>amsa:mal</code> (amb el <code>-y</code> afegit) i <code>amsa:be</code>.</p>
+<ol type="1">
+<li>Compareu-ne les mides amb <code>docker image ls amsa</code>.</li>
+<li>Feu <code>docker history amsa:mal</code> i <code>docker history amsa:be</code>. Quina capa explica la diferència? Quant ocupa la capa del <code>rm</code> a <code>amsa:mal</code>?</li>
+<li>Feu una tercera versió amb <code>apt-get update</code> en un <code>RUN</code> i <code>apt-get install ... &amp;&amp; rm -rf /var/lib/apt/lists/*</code> en un altre. S’aprimeix la imatge? Per què?</li>
+<li>Per què el <code>rm</code> a <code>amsa:mal</code> no allibera espai, si el fitxer ja no existeix dins del contenidor?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><code>amsa:mal</code> ocupa més: la diferència és la mida de les llistes d’<code>apt</code> i dels paquets recomanats.</li>
+<li>La capa de <code>RUN apt-get update</code> de <code>amsa:mal</code> conté les llistes de paquets (unes quantes desenes de MB). La capa del <code>rm</code> ocupa 0 B, o gairebé: només conté els <em>whiteouts</em>.</li>
+<li>No.&nbsp;Les llistes es creen a la capa de l’<code>update</code>, i el <code>rm</code> de la capa següent només les amaga. Perquè no ocupin espai, s’han de crear i esborrar dins del <strong>mateix</strong> <code>RUN</code>.</li>
+<li>Perquè les capes són de només lectura i s’apilen amb OverlayFS. Esborrar un fitxer d’una capa inferior crea un <em>whiteout</em> a la capa nova: el fitxer queda amagat, però continua a la capa de sota, i la imatge les inclou totes.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-4-la-memòria-cau-de-capes" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-4-la-memòria-cau-de-capes">Exercici 4: La memòria cau de capes</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> debian:trixie-slim</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co"># dependències que triguen</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="fu">sleep</span> 5 <span class="kw">&amp;&amp;</span> <span class="bu">echo</span> deps <span class="op">&gt;</span> /deps</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> missatge.txt /missatge.txt</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"cat"</span>, <span class="st">"/missatge.txt"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Creeu <code>missatge.txt</code> i construïu amb <code>docker build --progress=plain -t cau .</code>. Abans de cada canvi, <strong>predigueu</strong> quins passos sortiran <code>CACHED</code> i quant trigarà; després comproveu-ho.</p>
+<ol type="1">
+<li>Torneu a construir sense canviar res.</li>
+<li>Canvieu el contingut de <code>missatge.txt</code>.</li>
+<li>Feu <code>touch missatge.txt</code> (canvia la data, no el contingut).</li>
+<li>Canvieu el comentari del Dockerfile.</li>
+<li>Moveu el <code>COPY</code> abans del <code>RUN</code> i canvieu <code>missatge.txt</code> dues vegades seguides.</li>
+<li>Construïu amb <code>--no-cache</code>.</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>Tots els passos surten <code>CACHED</code>, i la construcció dura menys d’un segon.</li>
+<li>El <code>RUN</code> surt <code>CACHED</code>; només es refà el <code>COPY</code>. Menys d’un segon.</li>
+<li>Tot surt <code>CACHED</code>. Per decidir si un <code>COPY</code> canvia, Docker mira el contingut dels fitxers, no la data de modificació.</li>
+<li>Tot surt <code>CACHED</code>. Els comentaris no són instruccions i no formen part de la clau de la memòria cau.</li>
+<li>Ara el <code>COPY</code> va abans. Cada canvi a <code>missatge.txt</code> invalida el <code>COPY</code> i <strong>tots</strong> els passos següents, i el <code>RUN</code> es torna a executar cada vegada: uns 5 s per construcció. Per això primer s’ha de posar el que canvia poc.</li>
+<li>No es reaprofita res: tot es torna a executar, uns 5 s. Serveix, per exemple, per forçar un <code>apt-get update</code> nou.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-5-el-context-i-els-secrets" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-5-el-context-i-els-secrets">Exercici 5: El context i els secrets</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> app <span class="kw">&amp;&amp;</span> <span class="bu">cd</span> app</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"print('hola')"</span> <span class="op">&gt;</span> main.py</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"DB_PASSWORD=secret"</span> <span class="op">&gt;</span> .env</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="fu">dd</span> if=/dev/zero of=dades.bin bs=1M count=200</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> debian:trixie-slim</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> . .</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="fu">rm</span> <span class="at">-f</span> .env dades.bin</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"ls"</span>, <span class="st">"-la"</span>, <span class="st">"/app"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ol type="1">
+<li><p>Construïu-la. Quina mida té el context que s’envia? I la imatge?</p></li>
+<li><p><code>docker run --rm</code> de la imatge. Hi ha <code>.env</code>? Vol dir això que la imatge no conté la contrasenya?</p></li>
+<li><p>Recupereu la contrasenya de la imatge sense executar-la:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> save <span class="op">&lt;</span>imatge<span class="op">&gt;</span> -o s.tar <span class="kw">&amp;&amp;</span> <span class="fu">mkdir</span> s <span class="kw">&amp;&amp;</span> <span class="fu">tar</span> xf s.tar <span class="at">-C</span> s</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> l <span class="kw">in</span> s/blobs/sha256/<span class="pp">*</span><span class="kw">;</span> <span class="cf">do</span> <span class="fu">tar</span> tf <span class="st">"</span><span class="va">$l</span><span class="st">"</span> <span class="dv">2</span><span class="op">&gt;</span>/dev/null <span class="kw">|</span> <span class="fu">grep</span> <span class="at">-q</span> <span class="st">'app/.env'</span> <span class="kw">&amp;&amp;</span> <span class="bu">echo</span> <span class="st">"</span><span class="va">$l</span><span class="st">"</span><span class="kw">;</span> <span class="cf">done</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Com ho heu fet? Què hi ha a la capa del <code>rm</code> (<code>tar tf</code>)?</p></li>
+<li><p>Arregleu-ho amb un <code>.dockerignore</code>. Quina mida tenen ara el context i la imatge?</p></li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p>Al voltant de 200 MB (<code>transferring context</code>), i la imatge ocupa uns 200 MB més que <code>debian:trixie-slim</code>: el <code>rm</code> no aprima res.</p></li>
+<li><p>No hi ha <code>.env</code>, però <strong>la contrasenya continua dins de la imatge</strong>: és a la capa del <code>COPY</code>, i el <code>rm</code> només n’ha amagat el fitxer.</p></li>
+<li><p>El bucle troba la capa que conté <code>app/.env</code>, i <code>tar xOf &lt;capa&gt; app/.env</code> en mostra el contingut. Qualsevol persona que pugui baixar la imatge pot fer el mateix. La capa del <code>rm</code> conté fitxers <code>app/.wh..env</code> i <code>app/.wh.dades.bin</code>: és així com es guarden els <em>whiteouts</em> dins d’una capa OCI.</p></li>
+<li><p>Amb aquest <code>.dockerignore</code>:</p>
+<pre class="text"><code>.env
+dades.bin
+Dockerfile
+.dockerignore</code></pre>
+<p>el context és de pocs kB, i la imatge només hi afegeix <code>main.py</code>. El <code>RUN rm</code> ja no cal. <strong>Un secret no s’ha de copiar mai a una imatge</strong>, ni que s’esborri després: s’ha de passar en temps d’execució, amb variables d’entorn o secrets de l’orquestrador.</p></li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-6-fitxers-del-host-copy-o-bind-mount" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-6-fitxers-del-host-copy-o-bind-mount">Exercici 6: Fitxers del host: <code>COPY</code> o <em>bind mount</em></h2>
+<p>Teniu aquest script (<code>script.py</code>):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> <span class="bu">open</span>(<span class="st">"data.txt"</span>) <span class="im">as</span> f:</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(f.read())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>i un fitxer <code>data.txt</code> amb el text <code>Hola, Docker!</code>.</p>
+<ol type="1">
+<li>Creeu una imatge mínima que executi l’script <strong>sense</strong> copiar-hi <code>data.txt</code>. Amb quina ordre l’executeu perquè llegeixi el <code>data.txt</code> del host?</li>
+<li>Canvieu el contingut de <code>data.txt</code>. Cal tornar a construir la imatge? Per què?</li>
+<li>Compareu-ho amb copiar <code>data.txt</code> a la imatge amb <code>COPY</code>: què passa amb la mida de la imatge, el temps de construcció i el que cal fer quan el fitxer canvia?</li>
+<li>Executeu l’ordre de l’apartat 1 des d’un directori on <strong>no</strong> hi hagi <code>data.txt</code>. Quin error dona? Què hi ha ara en aquest directori del host? Què canvia si feu servir <code>--mount type=bind,src=...,dst=...</code> en lloc de <code>-v</code>?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.13-slim</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> script.py .</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="kw">USER</span> nobody</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"python"</span>, <span class="st">"script.py"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">-t</span> llegeix .</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-v</span> <span class="st">"</span><span class="va">$(</span><span class="bu">pwd</span><span class="va">)</span><span class="st">/data.txt:/app/data.txt:ro"</span> llegeix</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<code>:ro</code> munta el fitxer només de lectura: l’script no l’ha de modificar.</li>
+<li>No: el fitxer no és a la imatge. El contenidor veu el fitxer del host en el moment d’executar-se.</li>
+<li><table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"><code>COPY</code></th>
+<th style="text-align: left;"><em>Bind mount</em></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">El fitxer forma part de la imatge (una capa més)</td>
+<td style="text-align: left;">La imatge no conté el fitxer</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Si canvia, cal tornar a construir</td>
+<td style="text-align: left;">No cal tornar a construir</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">La imatge funciona a qualsevol màquina</td>
+<td style="text-align: left;">Cal tenir el fitxer al host on s’executa</td>
+</tr>
+</tbody>
+</table>
+Per a un fitxer petit, la diferència de mida i de temps és mínima. El que importa és la diferència de concepte: el que forma part de l’aplicació va a la imatge, i les dades o la configuració que canvien, fora.</li>
+<li>Python dona <code>IsADirectoryError</code>. Si el camí d’origen no existeix, <code>-v</code> crea un <strong>directori</strong> buit al host amb aquest nom (propietat de root, perquè el crea el <em>daemon</em>), i és el que es munta. Amb <code>--mount</code>, Docker no crea res i dona un error clar: el camí d’origen no existeix. Per això <code>--mount</code> és l’opció més segura en scripts.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-7-pid-1-i-senyals" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-7-pid-1-i-senyals">Exercici 7: PID 1 i senyals</h2>
+<p>Feu servir aquest programa, que espera indefinidament i, si rep un argument, instal·la un gestor de <code>SIGTERM</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># app.py</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> signal, sys, time</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="bu">len</span>(sys.argv) <span class="op">&gt;</span> <span class="dv">1</span>:</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    signal.signal(signal.SIGTERM, <span class="kw">lambda</span> s, f: sys.exit(<span class="dv">0</span>))</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    time.sleep(<span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Per a cada variant, construïu la imatge, engegueu-la amb <code>docker run -d --name s &lt;imatge&gt;</code> (o amb <code>--init</code> on s’indiqui), mesureu <code>time docker stop s</code> i mireu el codi amb <code>docker inspect -f '{{.State.ExitCode}}' s</code>. <strong>Predigueu primer</strong> el resultat.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Variant</th>
+<th style="text-align: left;"><code>CMD</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">A</td>
+<td style="text-align: left;"><code>CMD ["python", "app.py"]</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">B</td>
+<td style="text-align: left;"><code>CMD ["python", "app.py", "gestiona"]</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">C</td>
+<td style="text-align: left;"><code>CMD python app.py gestiona</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">D</td>
+<td style="text-align: left;"><code>CMD ["/app/entrypoint.sh"]</code>, amb <code>entrypoint.sh</code> = <code>#!/bin/sh</code> + <code>python /app/app.py gestiona</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">E</td>
+<td style="text-align: left;">com la D, però amb <code>exec python /app/app.py gestiona</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">F</td>
+<td style="text-align: left;">com la A, executada amb <code>docker run --init</code></td>
+</tr>
+</tbody>
+</table>
+<p>La base és <code>FROM python:3.13-slim</code>, amb <code>WORKDIR /app</code> i <code>COPY . .</code>, i <code>entrypoint.sh</code> ha de ser executable.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Variant</th>
+<th style="text-align: center;">Temps</th>
+<th style="text-align: center;">Codi</th>
+<th style="text-align: left;">Per què</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">A</td>
+<td style="text-align: center;">~10 s</td>
+<td style="text-align: center;">137</td>
+<td style="text-align: left;">Python és el PID 1 i no té gestor de <code>SIGTERM</code>: el nucli ignora el senyal, i Docker l’acaba matant amb <code>SIGKILL</code>.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">B</td>
+<td style="text-align: center;">&lt; 1 s</td>
+<td style="text-align: center;">0</td>
+<td style="text-align: left;">Python és el PID 1 <strong>i</strong> té gestor: surt amb <code>sys.exit(0)</code>.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">C</td>
+<td style="text-align: center;">~10 s</td>
+<td style="text-align: center;">137</td>
+<td style="text-align: left;">Forma <em>shell</em>: el PID 1 és <code>/bin/sh -c</code>. A Debian, <code>sh</code> és <code>dash</code>, que no reenvia el senyal, i Python no el rep mai.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">D</td>
+<td style="text-align: center;">~10 s</td>
+<td style="text-align: center;">137</td>
+<td style="text-align: left;">El mateix: el PID 1 és la shell de l’script, i Python és el seu fill.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">E</td>
+<td style="text-align: center;">&lt; 1 s</td>
+<td style="text-align: center;">0</td>
+<td style="text-align: left;"><code>exec</code> substitueix la shell per Python, que passa a ser el PID 1 i té gestor.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">F</td>
+<td style="text-align: center;">&lt; 1 s</td>
+<td style="text-align: center;">143</td>
+<td style="text-align: left;"><code>docker-init</code> és el PID 1 i reenvia el <code>SIGTERM</code> a Python. Python no és el PID 1 i no té gestor, de manera que l’acció per defecte el mata: 143 = 128 + 15.</td>
+</tr>
+</tbody>
+</table>
+<p>Conclusió: perquè <code>docker stop</code> sigui immediat, el senyal ha d’<strong>arribar</strong> al programa (forma <em>exec</em> o <code>exec</code>) i el programa l’ha de <strong>gestionar</strong>. Si no el gestiona, <code>--init</code> ho resol.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-8-cmd-i-entrypoint" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-8-cmd-i-entrypoint">Exercici 8: <code>CMD</code> i <code>ENTRYPOINT</code></h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> debian:trixie-slim</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="kw">ENTRYPOINT</span> [<span class="st">"echo"</span>, <span class="st">"Hola"</span>]</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"món"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Construïu-la com a <code>saluda</code>. <strong>Abans d’executar</strong>, escriviu què mostrarà cada ordre. Després comproveu-ho.</p>
+<ol type="1">
+<li><code>docker run --rm saluda</code></li>
+<li><code>docker run --rm saluda AMSA</code></li>
+<li><code>docker run --rm saluda --help</code></li>
+<li><code>docker run --rm --entrypoint ls saluda</code></li>
+<li><code>docker run --rm --entrypoint ls saluda -l /</code></li>
+<li>Canvieu l’<code>ENTRYPOINT</code> a la forma <em>shell</em> (<code>ENTRYPOINT echo Hola</code>) i torneu a executar l’1 i el 2.</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><code>Hola món</code>: <code>ENTRYPOINT</code> + <code>CMD</code>.</li>
+<li><code>Hola AMSA</code>: els arguments substitueixen el <code>CMD</code>, i l’<code>ENTRYPOINT</code> es manté.</li>
+<li><code>Hola --help</code>: <code>echo</code> no interpreta <code>--help</code>, només l’escriu.</li>
+<li>El contingut de <code>/</code>. En canviar l’<code>ENTRYPOINT</code> amb <code>--entrypoint</code>, Docker també descarta el <code>CMD</code> de la imatge (si no, s’executaria <code>ls món</code>), i <code>ls</code> s’executa sense arguments al directori de treball, que és <code>/</code>.</li>
+<li><code>ls -l /</code>: els arguments que van després del nom de la imatge s’afegeixen al nou <code>ENTRYPOINT</code>.</li>
+<li>Totes dues mostren només <code>Hola</code>. Amb la forma <em>shell</em>, Docker executa <code>/bin/sh -c "echo Hola"</code>, i ignora tant el <code>CMD</code> com els arguments de <code>docker run</code>. Per això l’<code>ENTRYPOINT</code> s’ha d’escriure sempre en forma <em>exec</em>.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-9-multistage-i-binaris-estàtics" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-9-multistage-i-binaris-estàtics">Exercici 9: Multistage i binaris estàtics</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode c code-with-copy"><code class="sourceCode c"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co">// hola.c</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;stdio.h&gt;</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> main<span class="op">(</span><span class="dt">void</span><span class="op">)</span> <span class="op">{</span> puts<span class="op">(</span><span class="st">"Hola des de scratch"</span><span class="op">);</span> <span class="cf">return</span> <span class="dv">0</span><span class="op">;</span> <span class="op">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ol type="1">
+<li>Construïu la imatge multistage de les diapositives i executeu-la. Compareu la mida de la imatge final amb la de <code>gcc:14</code>.</li>
+<li>Traieu <code>-static</code> de la línia de <code>gcc</code> i torneu a construir i executar. Quin error dona? Per què, si el fitxer <code>/hola</code> existeix?</li>
+<li>Proposeu dues maneres d’arreglar-ho sense tornar a posar <code>-static</code>.</li>
+<li>Dins de la imatge final, proveu <code>docker run --rm -it &lt;imatge&gt; sh</code>. Què passa? Quin avantatge i quin inconvenient té?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>La imatge final ocupa menys d’1 MB, i <code>gcc:14</code> més d’un giga.</li>
+<li><code>exec /hola: no such file or directory</code>. El fitxer existeix, però un binari dinàmic necessita el carregador <code>/lib64/ld-linux-x86-64.so.2</code> (a ARM, <code>/lib/ld-linux-aarch64.so.1</code>) i la biblioteca <code>libc.so.6</code>, i a <code>scratch</code> no hi són. L’error es refereix al carregador, que no existeix. És el mateix problema que vau resoldre amb <code>ldd</code> a la demo de la sessió anterior.</li>
+<li>Hi ha dues opcions:
+<ul>
+<li>Fer servir com a segona etapa una imatge que ja tingui <code>libc</code>, com <code>debian:trixie-slim</code> o una imatge <em>distroless</em>.</li>
+<li>Copiar també el carregador i les biblioteques que mostra <code>ldd hola</code> des de la primera etapa.</li>
+</ul></li>
+<li>Falla, perquè no hi ha cap <code>sh</code> a la imatge. L’avantatge és que un intrús no té cap eina. L’inconvenient és que, per depurar, tampoc no en teniu vosaltres: cal fer-ho des del host o amb un contenidor auxiliar.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-10-multistage-amb-go-i-el-parany-de-cgo" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-10-multistage-amb-go-i-el-parany-de-cgo">Exercici 10: Multistage amb Go i el parany de CGO</h2>
+<p>Teniu aquest servidor web en Go (<code>main.go</code>):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode go code-with-copy"><code class="sourceCode go"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">package</span> main</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="kw">import</span> <span class="op">(</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"fmt"</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"net/http"</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"os"</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="op">)</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a><span class="kw">func</span> main<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>    http<span class="op">.</span>HandleFunc<span class="op">(</span><span class="st">"/"</span><span class="op">,</span> <span class="kw">func</span><span class="op">(</span>w http<span class="op">.</span>ResponseWriter<span class="op">,</span> r <span class="op">*</span>http<span class="op">.</span>Request<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>        fmt<span class="op">.</span>Fprintln<span class="op">(</span>w<span class="op">,</span> <span class="st">"Hola des d'un contenidor"</span><span class="op">)</span></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">})</span></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    port <span class="op">:=</span> os<span class="op">.</span>Getenv<span class="op">(</span><span class="st">"PORT"</span><span class="op">)</span></span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> port <span class="op">==</span> <span class="st">""</span> <span class="op">{</span></span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>        port <span class="op">=</span> <span class="st">"8080"</span></span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>    fmt<span class="op">.</span>Printf<span class="op">(</span><span class="st">"Servidor al port %s</span><span class="ch">\n</span><span class="st">"</span><span class="op">,</span> port<span class="op">)</span></span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> err <span class="op">:=</span> http<span class="op">.</span>ListenAndServe<span class="op">(</span><span class="st">":"</span><span class="op">+</span>port<span class="op">,</span> <span class="ot">nil</span><span class="op">);</span> err <span class="op">!=</span> <span class="ot">nil</span> <span class="op">{</span></span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>        <span class="bu">panic</span><span class="op">(</span>err<span class="op">)</span></span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ol type="1">
+<li>Escriviu un <code>single-stage.Dockerfile</code> basat en <code>golang:1.25</code> que compili (<code>go build -o app main.go</code>) i executi l’aplicació. Construïu-lo i proveu-lo (<code>-p 8080:8080</code>).</li>
+<li>Escriviu un <code>multi-stage.Dockerfile</code> que compili a <code>golang:1.25</code> i copiï <strong>només</strong> el binari a <code>alpine</code>. Construïu-lo i executeu-lo. Funciona? Per què?</li>
+<li>Arregleu-lo i feu que la segona etapa sigui <code>scratch</code>. Compareu les mides de les tres imatges.</li>
+<li>Aquesta aplicació, a <code>scratch</code>, podria fer peticions HTTPS a un altre servei? Què li faltaria?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> golang:1.25</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /src</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> main.go .</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">go</span> build <span class="at">-o</span> app main.go</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"./app"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+Funciona, però la imatge ocupa més d’un giga: conté tot el compilador de Go.</li>
+<li>Amb una segona etapa <code>FROM alpine</code> + <code>COPY --from=build /src/app /app</code>, el contenidor <strong>no arrenca</strong>: <code>exec /app: no such file or directory</code>. A la imatge <code>golang</code>, que és Debian i té <code>gcc</code>, Go compila amb CGO activat, i el paquet <code>net</code> enllaça dinàmicament amb la <code>libc</code> de glibc. Alpine fa servir musl i no té el carregador de glibc. És el mateix problema que el binari C sense <code>-static</code> de l’exercici anterior: <code>ldd app</code> a la primera etapa ho mostra.</li>
+<li><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> golang:1.25 <span class="kw">AS</span> build</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /src</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> main.go .</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="va">CGO_ENABLED</span><span class="op">=</span>0 <span class="ex">go</span> build <span class="at">-ldflags</span><span class="op">=</span><span class="st">"-s -w"</span> <span class="at">-o</span> app main.go</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> scratch</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> <span class="op">--from=build</span> /src/app /app</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="kw">USER</span> 65534</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a><span class="kw">EXPOSE</span> 8080</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"/app"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<code>CGO_ENABLED=0</code> genera un binari completament estàtic, i <code>-ldflags="-s -w"</code> en treu la informació de depuració. Ordres de magnitud: més d’1 GB (una etapa), uns 15 MB (alpine + binari) i uns 5 MB (<code>scratch</code>).</li>
+<li>No: a <code>scratch</code> no hi ha els certificats de les autoritats de certificació, i qualsevol connexió TLS fallaria en verificar el servidor. Caldria copiar-los de la primera etapa (<code>COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/</code>). Passa el mateix amb les zones horàries (<code>/usr/share/zoneinfo</code>), si l’aplicació les fa servir.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-11-contingut-estàtic-amb-nginx-i-multistage-amb-node" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-11-contingut-estàtic-amb-nginx-i-multistage-amb-node">Exercici 11: Contingut estàtic amb nginx i multistage amb Node</h2>
+<p><strong>Part A.</strong> Creeu un directori amb un <code>index.html</code> que digui <code>Hola, Docker!</code> i un Dockerfile basat en <code>nginx:alpine</code> que el serveixi. Executeu-lo publicant el port 8080 del host al 80 del contenidor i comproveu-ho amb el navegador o amb <code>curl localhost:8080</code>.</p>
+<p><strong>Part B.</strong> Creeu una aplicació React amb Vite sense instal·lar Node al host:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-it</span> <span class="at">--user</span> <span class="va">$(</span><span class="fu">id</span> <span class="at">-u</span><span class="va">)</span>:<span class="va">$(</span><span class="fu">id</span> <span class="at">-g</span><span class="va">)</span> <span class="at">-e</span> HOME=/tmp <span class="at">-v</span> <span class="st">"</span><span class="va">$PWD</span><span class="st">"</span>:/w <span class="at">-w</span> /w <span class="dt">\</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    node:22 npm create vite@latest frontend <span class="at">--</span> <span class="at">--template</span> react</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ol type="1">
+<li>Per què fem servir <code>--user</code> i <code>-e HOME=/tmp</code> en aquesta ordre? Què passaria sense <code>--user</code>?</li>
+<li>Escriviu una imatge d’una sola etapa, basada en <code>node:22</code>, que instal·li les dependències, construeixi l’aplicació (<code>npm run build</code>) i la serveixi amb <code>npm run preview -- --host 0.0.0.0</code> (port 4173).</li>
+<li>Escriviu una imatge multistage que construeixi a <code>node:22</code> i serveixi només el resultat (<code>dist/</code>) amb <code>nginx:alpine</code>.</li>
+<li>Compareu les mides. Quines coses de la primera imatge no calen per servir l’aplicació?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-11-contents" aria-controls="callout-11" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-11" class="callout-11-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><strong>Part A.</strong></p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> nginx:alpine</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> index.html /usr/share/nginx/html/index.html</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">-t</span> web . <span class="kw">&amp;&amp;</span> <span class="ex">docker</span> run <span class="at">-d</span> <span class="at">-p</span> 8080:80 <span class="at">--name</span> web web</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>No cal <code>CMD</code>: l’hereta de <code>nginx:alpine</code>. <code>EXPOSE</code> tampoc no obriria res: el port el publica <code>-p 8080:80</code>.</p>
+<p><strong>Part B.</strong></p>
+<ol type="1">
+<li>Sense <code>--user</code>, <code>npm</code> s’executa com a root dins del contenidor, i tots els fitxers de <code>frontend/</code> serien de root al host (root dins és root fora). Amb <code>--user</code>, són del vostre usuari. <code>HOME=/tmp</code> cal perquè aquest UID no té cap directori personal dins de la imatge, i <code>npm</code> hi vol escriure la seva memòria cau.</li>
+<li><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> node:22</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> package*.json .</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">npm</span> ci</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> . .</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">npm</span> run build</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a><span class="kw">EXPOSE</span> 4173</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"npm"</span>, <span class="st">"run"</span>, <span class="st">"preview"</span>, <span class="st">"--"</span>, <span class="st">"--host"</span>, <span class="st">"0.0.0.0"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<code>npm ci</code> instal·la exactament el que diu <code>package-lock.json</code>. Cal un <code>.dockerignore</code> amb <code>node_modules</code> i <code>dist</code>.</li>
+<li><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> node:22 <span class="kw">AS</span> build</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> package*.json .</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">npm</span> ci</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> . .</span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">npm</span> run build</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> nginx:alpine</span>
+<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> <span class="op">--from=build</span> /app/dist /usr/share/nginx/html</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div></li>
+<li>La primera supera el giga, i la segona és poc més que <code>nginx:alpine</code> (unes desenes de MB). Per servir fitxers estàtics no calen ni Node, ni <code>npm</code>, ni <code>node_modules</code>, ni el codi font. Només calen els fitxers de <code>dist/</code> i un servidor web.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-12-etiquetes-i-digests" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-12-etiquetes-i-digests">Exercici 12: Etiquetes i digests</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> pull python:3.13-slim</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> image ls <span class="at">--digests</span> python</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> tag python:3.13-slim amsa/python:prova</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> image ls <span class="kw">|</span> <span class="fu">grep</span> python</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ol type="1">
+<li>Quin <em>digest</em> té <code>python:3.13-slim</code>? Quin <code>IMAGE ID</code> tenen <code>python:3.13-slim</code> i <code>amsa/python:prova</code>? Què ha fet realment <code>docker tag</code>?</li>
+<li>Executeu <code>docker run --rm python@sha256:&lt;digest&gt; python --version</code>. Per què aquesta ordre donarà el mateix resultat d’aquí a un any, i <code>docker run python:3.13-slim</code> potser no?</li>
+<li>Construïu una imatge amb <code>FROM python:3.13-slim@sha256:&lt;digest&gt;</code>. Què passaria si algú moviés l’etiqueta <code>3.13-slim</code> a una imatge nova?</li>
+<li>Construïu <code>amsa:be</code> (exercici 3) i mireu-ne els <code>RepoDigests</code>. Per què surt buit?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-12-contents" aria-controls="callout-12" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-12" class="callout-12-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>Tenen el mateix <code>IMAGE ID</code>: <code>docker tag</code> no copia res, només afegeix un segon nom a la mateixa imatge.</li>
+<li>El <em>digest</em> identifica el contingut. Si aquell contingut canviés, el <em>digest</em> seria un altre. L’etiqueta, en canvi, el propietari la pot moure a una imatge nova (per exemple, amb un pegat de seguretat) en qualsevol moment.</li>
+<li>No passaria res: si hi ha <em>digest</em>, Docker no fa cas de l’etiqueta. L’etiqueta només serveix perquè les persones sàpiguen de quina versió es tracta. Per actualitzar, cal canviar el <em>digest</em> a mà, amb un <em>commit</em> que es pot revisar.</li>
+<li><code>RepoDigests</code> és el <em>digest</em> del manifest <strong>en un registre</strong>. Una imatge que només heu construït localment i no heu pujat mai no en té cap.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-13-un-registre-propi" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-13-un-registre-propi">Exercici 13: Un registre propi</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-d</span> <span class="at">-p</span> 5000:5000 <span class="at">--name</span> reg registry:3</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> tag amsa:be localhost:5000/amsa:1</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> push localhost:5000/amsa:1</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> localhost:5000/v2/_catalog</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> localhost:5000/v2/amsa/tags/list</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ol type="1">
+<li>Què retornen les dues crides <code>curl</code>? Què és realment un registre?</li>
+<li>Torneu a fer el <code>push</code>. Què diu per a cada capa? Per què?</li>
+<li>Esborreu les imatges locals (<code>docker rmi localhost:5000/amsa:1 amsa:be</code>) i feu <code>docker pull localhost:5000/amsa:1</code>. Funciona?</li>
+<li>Quin nom hauria de tenir la imatge per pujar-la al vostre ECR del laboratori? I què vol dir el nom <code>python:3.13</code> sense registre?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-13-contents" aria-controls="callout-13" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-13" class="callout-13-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><code>{"repositories":["amsa"]}</code> i <code>{"name":"amsa","tags":["1"]}</code>. Un registre és un servidor HTTP que guarda blobs (capes i configuracions) i manifests, i els serveix per <em>digest</em> i per etiqueta. És l’API de distribució d’OCI.</li>
+<li><code>Layer already exists</code> per a cada capa: les capes s’identifiquen pel <em>digest</em>, i el registre ja les té.</li>
+<li>Sí, es descarrega del registre local. (Docker accepta <code>localhost</code> sense HTTPS; qualsevol altra adreça necessitaria TLS o configurar-la com a insegura.)</li>
+<li><code>&lt;compte&gt;.dkr.ecr.&lt;regió&gt;.amazonaws.com/amsa:1</code>, després d’un <code>docker login</code> amb les credencials d’ECR. El nom de la imatge comença sempre pel registre. <code>python:3.13</code> és una abreviatura de <code>docker.io/library/python:3.13</code>: el registre per defecte és Docker Hub, i <code>library</code> és l’espai de les imatges oficials.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-14-arquitectures" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-14-arquitectures">Exercici 14: Arquitectures</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">uname</span> <span class="at">-m</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> manifest inspect debian:trixie-slim <span class="kw">|</span> <span class="ex">jq</span> <span class="st">'.manifests[].platform'</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">--platform</span> linux/arm64 debian:trixie-slim uname <span class="at">-m</span>     <span class="co"># a x86_64</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>(Si la vostra màquina és ARM, feu servir <code>--platform linux/amd64</code>.)</p>
+<ol type="1">
+<li>Per a quantes arquitectures existeix <code>debian:trixie-slim</code>? Quin element de la imatge OCI ho diu?</li>
+<li>Què passa amb el <code>docker run --platform</code> d’una altra arquitectura? Per què, si la imatge s’ha descarregat bé?</li>
+<li>Executeu <code>docker run --privileged --rm tonistiigi/binfmt --install arm64</code> i torneu a provar-ho. Què ha canviat? Quin mecanisme del nucli ho fa possible?</li>
+<li>Per què l’ordre de l’apartat 3 necessita <code>--privileged</code>? Ho faríeu en un servidor de producció?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-14-contents" aria-controls="callout-14" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-14" class="callout-14-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>Per a diverses arquitectures (<code>amd64</code>, <code>arm64</code>, <code>arm</code>, <code>386</code>, <code>ppc64le</code>, <code>s390x</code>…). Ho diu l’<strong>índex</strong>: és una llista de manifests, un per plataforma.</li>
+<li>Falla amb <code>exec format error</code>. La imatge s’ha descarregat, però els binaris són per a ARM, i el nucli d’una màquina x86 no els pot executar. Un contenidor no té processador propi, igual que no té nucli propi.</li>
+<li>Ara mostra <code>aarch64</code>. La imatge <code>binfmt</code> registra QEMU (<code>qemu-aarch64</code>) a <code>binfmt_misc</code>. Quan el nucli troba un binari ARM, crida QEMU automàticament perquè l’emuli. És el <code>qemu-user</code> que vau fer servir a mà a la unitat 01. Funciona, però és molt més lent.</li>
+<li>Perquè modifica una configuració global del nucli del host (<code>/proc/sys/fs/binfmt_misc</code>), cosa que requereix privilegis que un contenidor normal no té. En producció, és millor instal·lar el paquet de la distribució (per exemple, <code>qemu-user-binfmt</code> a Debian) que no pas executar un contenidor privilegiat de tercers. I, sobretot, és millor construir imatges per a l’arquitectura correcta amb <code>buildx</code>.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-15-arregla-i-mesura" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-15-arregla-i-mesura">Exercici 15: Arregla i mesura</h2>
+<p>Teniu aquesta aplicació:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="co"># app.py</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> flask <span class="im">import</span> Flask</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Flask(<span class="va">__name__</span>)</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a><span class="at">@app.get</span>(<span class="st">"/"</span>)</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> index():</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">"Hola AMSA</span><span class="ch">\n</span><span class="st">"</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>    app.run(host<span class="op">=</span><span class="st">"0.0.0.0"</span>, port<span class="op">=</span><span class="dv">8000</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code># requirements.txt
+flask==3.1.*
+gunicorn==23.*</code></pre>
+<p>i aquest Dockerfile:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> . /</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">pip</span> install <span class="at">-r</span> requirements.txt</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">apt-get</span> update</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">apt-get</span> install <span class="at">-y</span> curl</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> <span class="ex">python</span> app.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ol type="1">
+<li>Construïu-lo i apunteu-ne la mida, el temps de reconstrucció després de canviar una línia d’<code>app.py</code>, i el temps de <code>docker stop</code>.</li>
+<li>Escriviu-ne una versió corregida i justifiqueu cada canvi.</li>
+<li>Torneu a mesurar les tres coses i compareu-les.</li>
+<li>Comproveu que funciona: <code>docker run -d -p 8000:8000 --name web &lt;imatge&gt;</code> i <code>curl localhost:8000</code>.</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-15-contents" aria-controls="callout-15" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-15" class="callout-15-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Una versió corregida:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.13-slim</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> requirements.txt .</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">pip</span> install <span class="at">--no-cache-dir</span> <span class="at">-r</span> requirements.txt</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> . .</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a><span class="kw">USER</span> nobody</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a><span class="kw">EXPOSE</span> 8000</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"gunicorn"</span>, <span class="st">"-b"</span>, <span class="st">"0.0.0.0:8000"</span>, <span class="st">"app:app"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>amb un <code>.dockerignore</code> que exclogui <code>.git</code>, <code>.venv</code>, <code>__pycache__</code> i <code>.env</code>.</p>
+<p>Els canvis:</p>
+<ul>
+<li><strong>Base fixada i <code>slim</code></strong>, en lloc de <code>python</code> (<code>latest</code>, imatge completa): la mida baixa de més d’1 GB a uns 150 MB.</li>
+<li><strong><code>WORKDIR</code></strong>: el codi no es barreja amb el sistema a <code>/</code>.</li>
+<li><strong><code>requirements.txt</code> abans del codi</strong>: canviar <code>app.py</code> ja no reinstal·la les dependències, i la reconstrucció passa d’unes quantes desenes de segons a uns pocs.</li>
+<li><strong><code>--no-cache-dir</code></strong>: la memòria cau de <code>pip</code> no queda a la imatge.</li>
+<li><strong>Fora <code>curl</code> i les capes d’<code>apt</code></strong>: l’aplicació no els necessita. Si calguessin, <code>update</code> i <code>install</code> haurien d’anar en un sol <code>RUN</code> que també netegés les llistes.</li>
+<li><strong><code>USER nobody</code></strong>: no s’executa com a root.</li>
+<li><strong><code>CMD</code> en forma <em>exec</em> amb gunicorn</strong>: gunicorn és el PID 1 i gestiona <code>SIGTERM</code>, de manera que <code>docker stop</code> passa de ~10 s a menys d’un segon. A més, el servidor de desenvolupament de Flask no s’ha de fer servir en producció.</li>
+</ul>
+<p>Les xifres exactes depenen de la màquina i de la xarxa. El que s’ha de veure és l’ordre de magnitud de cada millora.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="exercici-16-extra-contenidors-que-es-parlen" class="level2">
+<h2 class="anchored" data-anchor-id="exercici-16-extra-contenidors-que-es-parlen">Exercici 16 (extra): Contenidors que es parlen</h2>
+<p>Aquest exercici avança la sessió de xarxes. Teniu aquesta aplicació (<code>amsa-app.py</code>), que compta les visites amb Redis:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> flask <span class="im">import</span> Flask</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> redis</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Flask(<span class="va">__name__</span>)</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> redis.Redis(host<span class="op">=</span><span class="st">"amsa-redis"</span>, port<span class="op">=</span><span class="dv">6379</span>)</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>r.ping()</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/"</span>)</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> index():</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"Visites: </span><span class="sc">{</span>r<span class="sc">.</span>incr(<span class="st">'comptador'</span>)<span class="sc">}</span><span class="ch">\n</span><span class="ss">"</span></span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true" tabindex="-1"></a>    app.run(host<span class="op">=</span><span class="st">"0.0.0.0"</span>, port<span class="op">=</span><span class="dv">5000</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.13-slim</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">pip</span> install <span class="at">--no-cache-dir</span> flask redis</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> amsa-app.py .</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a><span class="kw">EXPOSE</span> 5000</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"python"</span>, <span class="st">"amsa-app.py"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">-t</span> amsa-app .</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-d</span> <span class="at">--name</span> amsa-redis redis:8</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-p</span> 5000:5000 amsa-app</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ol type="1">
+<li>L’aplicació s’atura de seguida. Quin error dona? Per què, si el contenidor <code>amsa-redis</code> existeix i funciona?</li>
+<li>Feu que funcioni sense fer servir l’adreça IP de Redis. Comproveu-ho amb diversos <code>curl localhost:5000</code>.</li>
+<li>Compareu <code>docker run --rm amsa-app cat /etc/resolv.conf</code> a la xarxa per defecte i a la vostra xarxa. Què hi veieu?</li>
+<li>Antigament es feia servir <code>--link amsa-redis</code>. Per què ja no es recomana?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-16-contents" aria-controls="callout-16" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-16" class="callout-16-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><code>redis.exceptions.ConnectionError: Error -2 connecting to amsa-redis:6379. Name or service not known.</code> A la xarxa <code>bridge</code> per defecte, Docker <strong>no</strong> resol els noms dels contenidors: només s’hi poden connectar per IP.</p></li>
+<li><p>Amb una xarxa definida per l’usuari, que té un servidor DNS integrat:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> network create amsa-net</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> rm <span class="at">-f</span> amsa-redis</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-d</span> <span class="at">--name</span> amsa-redis <span class="at">--network</span> amsa-net redis:8</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-p</span> 5000:5000 <span class="at">--network</span> amsa-net amsa-app</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Cada <code>curl</code> incrementa el comptador.</p></li>
+<li><p>A la xarxa per defecte, <code>resolv.conf</code> és una còpia del del host. A la vostra xarxa, el servidor és <code>127.0.0.11</code>: el DNS integrat de Docker, que coneix els noms dels contenidors d’aquella xarxa.</p></li>
+<li><p><code>--link</code> és una funció antiga i obsoleta: només funciona a la xarxa per defecte, es basa a escriure <code>/etc/hosts</code>, és unidireccional i no s’actualitza si el contenidor canvia d’IP. Les xarxes definides per l’usuari ho resolen tot, i és el que fan servir Docker Compose i els orquestradors.</p></li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<section id="repte-la-imatge-més-petita" class="level2">
+<h2 class="anchored" data-anchor-id="repte-la-imatge-més-petita">Repte: la imatge més petita</h2>
+<p>Si teniu temps: partiu de la vostra solució de l’exercici 15 i aconseguiu la imatge <strong>més petita possible</strong> que continuï funcionant. Guanya qui tingui la mida més petita i passi totes les comprovacions.</p>
+<p><strong>Regles</strong></p>
+<ol type="1">
+<li>No es poden modificar <code>app.py</code> ni <code>requirements.txt</code> (versions incloses).</li>
+<li>Només es poden fer servir imatges oficials de Docker Hub i <code>scratch</code>.</li>
+<li>La imatge s’ha d’engegar amb un simple <code>docker run -p 8000:8000 &lt;imatge&gt;</code>, sense arguments.</li>
+<li>Ha de passar totes les comprovacions de <code>comprova.sh</code>: respondre <code>Hola AMSA</code>, no tenir cap procés com a root i aturar-se en menys de 2 segons. La mida és la que dona el mateix script.</li>
+<li>En cas d’empat, guanya el Dockerfile més curt i llegible.</li>
+</ol>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="co">#!/bin/bash</span></span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="co"># comprova.sh: ús ./comprova.sh &lt;imatge&gt;</span></span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a><span class="va">img</span><span class="op">=</span><span class="va">${1</span><span class="op">:?</span>Ús: <span class="va">$0</span> &lt;imatge&gt;<span class="va">}</span></span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a><span class="va">errors</span><span class="op">=</span>0</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> rm <span class="at">-f</span> repte <span class="op">&gt;</span>/dev/null <span class="dv">2</span><span class="op">&gt;&amp;</span><span class="dv">1</span></span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="ot">! </span><span class="ex">docker</span> run <span class="at">-d</span> <span class="at">--name</span> repte <span class="at">-p</span> 8000:8000 <span class="st">"</span><span class="va">$img</span><span class="st">"</span> <span class="op">&gt;</span>/dev/null<span class="kw">;</span> <span class="cf">then</span></span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>  <span class="bu">echo</span> <span class="st">"FAIL  el contenidor no arrenca"</span><span class="kw">;</span> <span class="bu">exit</span> 1</span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a><span class="cf">fi</span></span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a><span class="va">resposta</span><span class="op">=</span><span class="st">""</span></span>
+<span id="cb36-10"><a href="#cb36-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i <span class="kw">in</span> <span class="va">$(</span><span class="fu">seq</span> 20<span class="va">)</span><span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb36-11"><a href="#cb36-11" aria-hidden="true" tabindex="-1"></a>  <span class="va">resposta</span><span class="op">=</span><span class="va">$(</span><span class="ex">curl</span> <span class="at">-fs</span> localhost:8000/<span class="va">)</span> <span class="kw">&amp;&amp;</span> <span class="cf">break</span></span>
+<span id="cb36-12"><a href="#cb36-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sleep</span> 0.5</span>
+<span id="cb36-13"><a href="#cb36-13" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span>
+<span id="cb36-14"><a href="#cb36-14" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="bu">[</span> <span class="st">"</span><span class="va">$resposta</span><span class="st">"</span> <span class="ot">=</span> <span class="st">"Hola AMSA"</span> <span class="bu">]</span><span class="kw">;</span> <span class="cf">then</span> <span class="bu">echo</span> <span class="st">"OK    respon 'Hola AMSA'"</span></span>
+<span id="cb36-15"><a href="#cb36-15" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span> <span class="bu">echo</span> <span class="st">"FAIL  no respon correctament"</span><span class="kw">;</span> <span class="va">errors</span><span class="op">=</span><span class="va">$((errors</span><span class="op">+</span><span class="dv">1</span><span class="va">))</span><span class="kw">;</span> <span class="cf">fi</span></span>
+<span id="cb36-16"><a href="#cb36-16" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="ex">docker</span> top repte <span class="at">-eo</span> uid <span class="kw">|</span> <span class="fu">tail</span> <span class="at">-n</span> +2 <span class="kw">|</span> <span class="fu">grep</span> <span class="at">-qx</span> <span class="st">' *0'</span><span class="kw">;</span> <span class="cf">then</span></span>
+<span id="cb36-17"><a href="#cb36-17" aria-hidden="true" tabindex="-1"></a>  <span class="bu">echo</span> <span class="st">"FAIL  hi ha processos com a root"</span><span class="kw">;</span> <span class="va">errors</span><span class="op">=</span><span class="va">$((errors</span><span class="op">+</span><span class="dv">1</span><span class="va">))</span></span>
+<span id="cb36-18"><a href="#cb36-18" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span> <span class="bu">echo</span> <span class="st">"OK    cap procés com a root"</span><span class="kw">;</span> <span class="cf">fi</span></span>
+<span id="cb36-19"><a href="#cb36-19" aria-hidden="true" tabindex="-1"></a><span class="va">t0</span><span class="op">=</span><span class="va">$(</span><span class="fu">date</span> +%s%N<span class="va">)</span><span class="kw">;</span> <span class="ex">docker</span> stop repte <span class="op">&gt;</span>/dev/null<span class="kw">;</span> <span class="va">t1</span><span class="op">=</span><span class="va">$(</span><span class="fu">date</span> +%s%N<span class="va">)</span></span>
+<span id="cb36-20"><a href="#cb36-20" aria-hidden="true" tabindex="-1"></a><span class="va">ms</span><span class="op">=</span><span class="va">$((</span> (<span class="va">t1</span> <span class="op">-</span> <span class="va">t0</span>) <span class="op">/</span> <span class="dv">1000000</span> <span class="va">))</span></span>
+<span id="cb36-21"><a href="#cb36-21" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="bu">[</span> <span class="st">"</span><span class="va">$ms</span><span class="st">"</span> <span class="ot">-lt</span> 2000 <span class="bu">]</span><span class="kw">;</span> <span class="cf">then</span> <span class="bu">echo</span> <span class="st">"OK    docker stop en </span><span class="va">${ms}</span><span class="st"> ms"</span></span>
+<span id="cb36-22"><a href="#cb36-22" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span> <span class="bu">echo</span> <span class="st">"FAIL  docker stop en </span><span class="va">${ms}</span><span class="st"> ms"</span><span class="kw">;</span> <span class="va">errors</span><span class="op">=</span><span class="va">$((errors</span><span class="op">+</span><span class="dv">1</span><span class="va">))</span><span class="kw">;</span> <span class="cf">fi</span></span>
+<span id="cb36-23"><a href="#cb36-23" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> rm repte <span class="op">&gt;</span>/dev/null</span>
+<span id="cb36-24"><a href="#cb36-24" aria-hidden="true" tabindex="-1"></a><span class="va">mida</span><span class="op">=</span><span class="va">$(</span><span class="ex">docker</span> image inspect <span class="at">-f</span> <span class="st">'{{.Size}}'</span> <span class="st">"</span><span class="va">$img</span><span class="st">"</span><span class="va">)</span></span>
+<span id="cb36-25"><a href="#cb36-25" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"MIDA  </span><span class="va">$((</span> <span class="va">mida</span> <span class="op">/</span> <span class="dv">1000000</span> <span class="va">))</span><span class="st"> MB (</span><span class="va">$mida</span><span class="st"> bytes)"</span></span>
+<span id="cb36-26"><a href="#cb36-26" aria-hidden="true" tabindex="-1"></a><span class="bu">[</span> <span class="st">"</span><span class="va">$errors</span><span class="st">"</span> <span class="ot">-eq</span> 0 <span class="bu">]</span> <span class="kw">&amp;&amp;</span> <span class="bu">echo</span> <span class="st">"VÀLIDA"</span> <span class="kw">||</span> <span class="bu">echo</span> <span class="st">"NO VÀLIDA (</span><span class="va">$errors</span><span class="st"> errors)"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Quan acabeu, responeu: la vostra imatge és la que posaríeu en producció? Què hi heu guanyat i què hi heu perdut?</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-17-contents" aria-controls="callout-17" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Pista 1: on és el pes?
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-17" class="callout-17-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Abans d’optimitzar, mesureu. <code>docker history &lt;imatge&gt;</code> us diu quina capa pesa més. Per mirar dins d’una capa:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">--entrypoint</span> sh <span class="op">&lt;</span>imatge<span class="op">&gt;</span> -c <span class="st">'du -sh /usr/local/lib/python3*/site-packages/* | sort -h | tail'</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Quasi tot el pes és de la imatge base. Quines variants oficials de <code>python</code> hi ha, a més de <code>-slim</code>?</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-18-contents" aria-controls="callout-18" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Pista 2: esborrar no aprima
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-18" class="callout-18-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Podeu pensar a esborrar de la imatge base el que l’aplicació no necessita (<code>pip</code>, <code>ensurepip</code>, <code>apk</code>…). Però recordeu l’exercici 3: si ho esborreu en un <code>RUN</code> del vostre Dockerfile, les capes de la base continuen tenint-ho tot. Com podeu fer una imatge final que <strong>no</strong> contingui les capes de la base? (Penseu en multistage i en <code>scratch</code>.)</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-19-contents" aria-controls="callout-19" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Pista 3: no oblideu les altres regles
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-19" class="callout-19-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Una imatge molt petita que s’executa com a root, o que triga 10 s a aturar-se, no és vàlida. Reviseu <code>USER</code> i la forma del <code>CMD</code>. Si partiu de <code>scratch</code>, no hi haurà <code>/etc/passwd</code>: podeu fer servir un UID numèric (<code>USER 65534</code>).</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-20-contents" aria-controls="callout-20" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solució
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-20" class="callout-20-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Ordres de magnitud orientatius (les xifres exactes depenen de les versions):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Nivell</th>
+<th style="text-align: left;">Idea</th>
+<th style="text-align: center;">Mida aproximada</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">0</td>
+<td style="text-align: left;"><code>FROM python</code> (exercici 15, abans d’arreglar)</td>
+<td style="text-align: center;">&gt; 1 GB</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1</td>
+<td style="text-align: left;"><code>python:3.13-slim</code> (exercici 15 arreglat)</td>
+<td style="text-align: center;">~150 MB</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">2</td>
+<td style="text-align: left;"><code>python:3.13-alpine</code>: musl i un sistema base mínim</td>
+<td style="text-align: center;">~60 MB</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">3</td>
+<td style="text-align: left;">Alpine + esborrar <code>pip</code>, <code>ensurepip</code>, <code>apk</code>… i aplanar en <code>scratch</code></td>
+<td style="text-align: center;">per sota de 50 MB</td>
+</tr>
+</tbody>
+</table>
+<p>Una possible solució de nivell 3:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb38"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.13-alpine <span class="kw">AS</span> build</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> requirements.txt .</span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">pip</span> install <span class="at">--no-cache-dir</span> <span class="at">-r</span> requirements.txt <span class="dt">\</span></span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a> <span class="kw">&amp;&amp;</span> <span class="ex">pip</span> uninstall <span class="at">-y</span> pip <span class="dt">\</span></span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a> <span class="kw">&amp;&amp;</span> <span class="fu">rm</span> <span class="at">-rf</span> /usr/local/lib/python3.13/ensurepip /usr/local/lib/python3.13/idlelib <span class="dt">\</span></span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>           /usr/local/lib/python3.13/tkinter /usr/local/lib/python3.13/turtledemo <span class="dt">\</span></span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>           /sbin/apk /etc/apk /lib/apk /usr/share/apk /var/cache/apk</span>
+<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> app.py .</span>
+<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> scratch</span>
+<span id="cb38-12"><a href="#cb38-12" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> <span class="op">--from=build</span> / /</span>
+<span id="cb38-13"><a href="#cb38-13" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb38-14"><a href="#cb38-14" aria-hidden="true" tabindex="-1"></a><span class="kw">ENV</span> PATH=/usr/local/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1</span>
+<span id="cb38-15"><a href="#cb38-15" aria-hidden="true" tabindex="-1"></a><span class="kw">USER</span> 65534</span>
+<span id="cb38-16"><a href="#cb38-16" aria-hidden="true" tabindex="-1"></a><span class="kw">EXPOSE</span> 8000</span>
+<span id="cb38-17"><a href="#cb38-17" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"gunicorn"</span>, <span class="st">"-b"</span>, <span class="st">"0.0.0.0:8000"</span>, <span class="st">"app:app"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>La clau és el <strong><code>COPY --from=build / /</code> sobre <code>scratch</code></strong>. Totes les capes de l’etapa de construcció s’aplanen en una de sola, que ja no conté el que s’ha esborrat. Si fem els mateixos <code>rm</code> en un <code>RUN</code> a sobre de <code>python:3.13-alpine</code>, la imatge <strong>no</strong> s’aprimeix. És l’exercici 3 un altre cop.</p>
+<p>Les altres regles es compleixen així:</p>
+<ul>
+<li><code>USER 65534</code> (<code>nobody</code>) fa que no hi hagi cap procés com a root.</li>
+<li>La forma <em>exec</em> amb gunicorn fa que el <code>SIGTERM</code> arribi a un programa que el gestiona.</li>
+</ul>
+<p><strong>I la pregunta final.</strong> No necessàriament la posaríeu en producció:</p>
+<ul>
+<li><strong>Què hi heu guanyat:</strong> menys bytes per descarregar i emmagatzemar, i menys eines a l’abast d’un intrús (no hi ha <code>pip</code> ni <code>apk</code>).</li>
+<li><strong>Què hi heu perdut:</strong>
+<ul>
+<li>Les capes ja no es comparteixen amb altres imatges <code>python:3.13-alpine</code>.</li>
+<li>Els escàners de vulnerabilitats no poden identificar la imatge base, i per tant no saben quins pegats us falten.</li>
+<li>Per actualitzar cal reconstruir-ho tot.</li>
+<li>Sense <code>apk</code> ni <code>pip</code>, depurar costa més.</li>
+<li>musl es comporta diferent de glibc en alguns casos (DNS, rendiment, <em>wheels</em> que no existeixen per a musl).</li>
+</ul>
+En molts equips, el compromís raonable és el nivell 1 o el 2.</li>
+</ul>
+</div>
+</div>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/igualada\.amsa\.udl\.cat");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../../modules/unit-05/pralabs/01-virt.html" class="pagination-link" aria-label="Laboratori: Primers passos amb Docker">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Laboratori: Primers passos amb Docker</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../../exams/practics/practic1/s1/enu.html" class="pagination-link" aria-label="Examen simulacre: arrencada, initramfs i systemd">
+        <span class="nav-page-text">Examen simulacre: arrencada, initramfs i systemd</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
