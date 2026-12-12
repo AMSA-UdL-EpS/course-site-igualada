@@ -1,0 +1,750 @@
+---
+title: "Imatges i Dockerfile"
+---
+
+Aquests exercicis acompanyen les diapositives *Contenidors (II)*. Es poden fer en una instància **Amazon Linux 2023** del laboratori o en una màquina **Debian 13**, amb Docker instal·lat i el vostre usuari al grup `docker`. Per a alguns exercicis cal `jq` (`sudo dnf install -y jq` o `sudo apt install jq`). Feu cada exercici en un directori buit propi.
+
+## Exercici 1: Desmuntar una imatge
+
+``` bash
+docker pull debian:trixie-slim
+docker save debian:trixie-slim -o img.tar
+mkdir img && tar xf img.tar -C img
+jq . img/manifest.json
+```
+
+1.  A `manifest.json`, quin fitxer és la configuració i quins són les capes? Quantes capes té la imatge?
+2.  Obriu la configuració amb `jq`. Què s'executa en arrencar un contenidor d'aquesta imatge? Per a quina arquitectura és?
+3.  Executeu `sha256sum` sobre un fitxer qualsevol de `img/blobs/sha256/`. Què observeu? Què passaria si hi canviéssiu un sol byte?
+4.  Mireu el contingut de la capa amb `tar tf img/blobs/sha256/<capa> | head`. Hi trobeu un nucli de Linux (`/boot/vmlinuz*`)? Per què?
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  El camp `Config` apunta a un fitxer de `blobs/sha256/`, i `Layers` és la llista de capes. `debian:trixie-slim` té **una** sola capa, perquè el seu Dockerfile és `FROM scratch` + `ADD rootfs.tar.xz /` + `CMD`, i només l'`ADD` aporta fitxers.
+2.  A `.config.Cmd` hi ha `["bash"]`. L'arquitectura és al camp `.architecture` (`amd64` o `arm64`, segons la màquina on l'hàgiu descarregada).
+3.  El hash coincideix amb el nom del fitxer: el contingut s'identifica pel seu SHA-256 (*digest*). Si canvieu un byte, canvia el hash, el nom ja no hi correspon, i el motor rebutjaria la imatge perquè no podria verificar-la.
+4.  No. La imatge només conté l'espai d'usuari (`bin`, `etc`, `usr`, `var`...). El nucli és el del host.
+:::
+
+## Exercici 2: Una primera imatge amb Makefile
+
+Donada aquesta API feta amb Falcon (`app.py`):
+
+``` python
+import falcon
+
+class Item:
+    def __init__(self, id, name):
+        self.id = id
+        self.name = name
+
+items = [Item(1, "Item 1"), Item(2, "Item 2"), Item(3, "Item 3")]
+
+class ItemListResource:
+    def on_get(self, req, resp):
+        resp.media = [{"id": i.id, "name": i.name} for i in items]
+
+class ItemResource:
+    def on_get(self, req, resp, item_id):
+        item = next((i for i in items if i.id == int(item_id)), None)
+        if item:
+            resp.media = {"id": item.id, "name": item.name}
+        else:
+            resp.status = falcon.HTTP_404
+            resp.media = {"error": "Item not found"}
+
+app = falcon.App()
+app.add_route("/items", ItemListResource())
+app.add_route("/items/{item_id}", ItemResource())
+```
+
+L'aplicació necessita `falcon` (versió 4.0) i `gunicorn` (versió 23), i s'executa amb `gunicorn -b 0.0.0.0:8000 app:app`.
+
+1.  Escriviu el `requirements.txt`, un Dockerfile i un `Makefile` amb els objectius `build`, `run`, `stop` i `logs`.
+2.  Comproveu-ho amb `make build && make run`, `curl localhost:8000/items` i `curl -i localhost:8000/items/7`.
+3.  Feu `make run` dues vegades seguides. Què passa? Com ho arreglaríeu al `Makefile`?
+4.  Canvieu el nom d'un ítem a `app.py` i torneu a fer `make build`. Quins passos surten de la memòria cau? Per què?
+
+::: {.callout-tip collapse="true" title="Solució"}
+``` text
+# requirements.txt
+falcon==4.0.*
+gunicorn==23.*
+```
+
+``` dockerfile
+FROM python:3.13-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app.py .
+USER nobody
+EXPOSE 8000
+CMD ["gunicorn", "-b", "0.0.0.0:8000", "app:app"]
+```
+
+``` makefile
+IMAGE_NAME=falcon-api
+CONTAINER_NAME=falcon-api
+
+.PHONY: build run stop logs
+
+build:
+	docker build -t $(IMAGE_NAME) .
+
+run: stop
+	docker run -d --name $(CONTAINER_NAME) -p 8000:8000 $(IMAGE_NAME)
+
+stop:
+	-docker rm -f $(CONTAINER_NAME)
+
+logs:
+	docker logs -f $(CONTAINER_NAME)
+```
+
+Les línies de les ordres d'un `Makefile` han de començar amb un **tabulador**, no amb espais. Si no, `make` dona `missing separator`.
+
+1.  Vegeu els fitxers de sobre.
+2.  `/items` retorna la llista en JSON. `/items/7` retorna `404 Not Found` amb `{"error": "Item not found"}`.
+3.  El segon `docker run` falla perquè ja hi ha un contenidor amb aquest nom. Per això, al `Makefile` de sobre `run` depèn de `stop`. El `-` del davant de `docker rm -f` fa que `make` no s'aturi si el contenidor no existeix.
+4.  Només es refà el `COPY app.py` (i res més després). L'`pip install` surt `CACHED`, perquè `requirements.txt` es copia i s'instal·la **abans** que el codi.
+:::
+
+## Exercici 3: Capes que no s'aprimen
+
+Construïu les dues versions de les diapositives, `amsa:mal` (amb el `-y` afegit) i `amsa:be`.
+
+1.  Compareu-ne les mides amb `docker image ls amsa`.
+2.  Feu `docker history amsa:mal` i `docker history amsa:be`. Quina capa explica la diferència? Quant ocupa la capa del `rm` a `amsa:mal`?
+3.  Feu una tercera versió amb `apt-get update` en un `RUN` i `apt-get install ... && rm -rf /var/lib/apt/lists/*` en un altre. S'aprimeix la imatge? Per què?
+4.  Per què el `rm` a `amsa:mal` no allibera espai, si el fitxer ja no existeix dins del contenidor?
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  `amsa:mal` ocupa més: la diferència és la mida de les llistes d'`apt` i dels paquets recomanats.
+2.  La capa de `RUN apt-get update` de `amsa:mal` conté les llistes de paquets (unes quantes desenes de MB). La capa del `rm` ocupa 0 B, o gairebé: només conté els *whiteouts*.
+3.  No. Les llistes es creen a la capa de l'`update`, i el `rm` de la capa següent només les amaga. Perquè no ocupin espai, s'han de crear i esborrar dins del **mateix** `RUN`.
+4.  Perquè les capes són de només lectura i s'apilen amb OverlayFS. Esborrar un fitxer d'una capa inferior crea un *whiteout* a la capa nova: el fitxer queda amagat, però continua a la capa de sota, i la imatge les inclou totes.
+:::
+
+## Exercici 4: La memòria cau de capes
+
+``` dockerfile
+FROM debian:trixie-slim
+# dependències que triguen
+RUN sleep 5 && echo deps > /deps
+COPY missatge.txt /missatge.txt
+CMD ["cat", "/missatge.txt"]
+```
+
+Creeu `missatge.txt` i construïu amb `docker build --progress=plain -t cau .`. Abans de cada canvi, **predigueu** quins passos sortiran `CACHED` i quant trigarà; després comproveu-ho.
+
+1.  Torneu a construir sense canviar res.
+2.  Canvieu el contingut de `missatge.txt`.
+3.  Feu `touch missatge.txt` (canvia la data, no el contingut).
+4.  Canvieu el comentari del Dockerfile.
+5.  Moveu el `COPY` abans del `RUN` i canvieu `missatge.txt` dues vegades seguides.
+6.  Construïu amb `--no-cache`.
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  Tots els passos surten `CACHED`, i la construcció dura menys d'un segon.
+2.  El `RUN` surt `CACHED`; només es refà el `COPY`. Menys d'un segon.
+3.  Tot surt `CACHED`. Per decidir si un `COPY` canvia, Docker mira el contingut dels fitxers, no la data de modificació.
+4.  Tot surt `CACHED`. Els comentaris no són instruccions i no formen part de la clau de la memòria cau.
+5.  Ara el `COPY` va abans. Cada canvi a `missatge.txt` invalida el `COPY` i **tots** els passos següents, i el `RUN` es torna a executar cada vegada: uns 5 s per construcció. Per això primer s'ha de posar el que canvia poc.
+6.  No es reaprofita res: tot es torna a executar, uns 5 s. Serveix, per exemple, per forçar un `apt-get update` nou.
+:::
+
+## Exercici 5: El context i els secrets
+
+``` bash
+mkdir app && cd app
+echo "print('hola')" > main.py
+echo "DB_PASSWORD=secret" > .env
+dd if=/dev/zero of=dades.bin bs=1M count=200
+```
+
+``` dockerfile
+FROM debian:trixie-slim
+WORKDIR /app
+COPY . .
+RUN rm -f .env dades.bin
+CMD ["ls", "-la", "/app"]
+```
+
+1.  Construïu-la. Quina mida té el context que s'envia? I la imatge?
+2.  `docker run --rm` de la imatge. Hi ha `.env`? Vol dir això que la imatge no conté la contrasenya?
+3.  Recupereu la contrasenya de la imatge sense executar-la:
+
+    ``` bash
+    docker save <imatge> -o s.tar && mkdir s && tar xf s.tar -C s
+    for l in s/blobs/sha256/*; do tar tf "$l" 2>/dev/null | grep -q 'app/.env' && echo "$l"; done
+    ```
+
+    Com ho heu fet? Què hi ha a la capa del `rm` (`tar tf`)?
+4.  Arregleu-ho amb un `.dockerignore`. Quina mida tenen ara el context i la imatge?
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  Al voltant de 200 MB (`transferring context`), i la imatge ocupa uns 200 MB més que `debian:trixie-slim`: el `rm` no aprima res.
+2.  No hi ha `.env`, però **la contrasenya continua dins de la imatge**: és a la capa del `COPY`, i el `rm` només n'ha amagat el fitxer.
+3.  El bucle troba la capa que conté `app/.env`, i `tar xOf <capa> app/.env` en mostra el contingut. Qualsevol persona que pugui baixar la imatge pot fer el mateix. La capa del `rm` conté fitxers `app/.wh..env` i `app/.wh.dades.bin`: és així com es guarden els *whiteouts* dins d'una capa OCI.
+4.  Amb aquest `.dockerignore`:
+
+    ``` text
+    .env
+    dades.bin
+    Dockerfile
+    .dockerignore
+    ```
+
+    el context és de pocs kB, i la imatge només hi afegeix `main.py`. El `RUN rm` ja no cal. **Un secret no s'ha de copiar mai a una imatge**, ni que s'esborri després: s'ha de passar en temps d'execució, amb variables d'entorn o secrets de l'orquestrador.
+:::
+
+## Exercici 6: Fitxers del host: `COPY` o *bind mount*
+
+Teniu aquest script (`script.py`):
+
+``` python
+with open("data.txt") as f:
+    print(f.read())
+```
+
+i un fitxer `data.txt` amb el text `Hola, Docker!`.
+
+1.  Creeu una imatge mínima que executi l'script **sense** copiar-hi `data.txt`. Amb quina ordre l'executeu perquè llegeixi el `data.txt` del host?
+2.  Canvieu el contingut de `data.txt`. Cal tornar a construir la imatge? Per què?
+3.  Compareu-ho amb copiar `data.txt` a la imatge amb `COPY`: què passa amb la mida de la imatge, el temps de construcció i el que cal fer quan el fitxer canvia?
+4.  Executeu l'ordre de l'apartat 1 des d'un directori on **no** hi hagi `data.txt`. Quin error dona? Què hi ha ara en aquest directori del host? Què canvia si feu servir `--mount type=bind,src=...,dst=...` en lloc de `-v`?
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  ``` dockerfile
+    FROM python:3.13-slim
+    WORKDIR /app
+    COPY script.py .
+    USER nobody
+    CMD ["python", "script.py"]
+    ```
+
+    ``` bash
+    docker build -t llegeix .
+    docker run --rm -v "$(pwd)/data.txt:/app/data.txt:ro" llegeix
+    ```
+
+    `:ro` munta el fitxer només de lectura: l'script no l'ha de modificar.
+2.  No: el fitxer no és a la imatge. El contenidor veu el fitxer del host en el moment d'executar-se.
+3.  | `COPY` | *Bind mount* |
+    |:--|:--|
+    | El fitxer forma part de la imatge (una capa més) | La imatge no conté el fitxer |
+    | Si canvia, cal tornar a construir | No cal tornar a construir |
+    | La imatge funciona a qualsevol màquina | Cal tenir el fitxer al host on s'executa |
+
+    Per a un fitxer petit, la diferència de mida i de temps és mínima. El que importa és la diferència de concepte: el que forma part de l'aplicació va a la imatge, i les dades o la configuració que canvien, fora.
+4.  Python dona `IsADirectoryError`. Si el camí d'origen no existeix, `-v` crea un **directori** buit al host amb aquest nom (propietat de root, perquè el crea el *daemon*), i és el que es munta. Amb `--mount`, Docker no crea res i dona un error clar: el camí d'origen no existeix. Per això `--mount` és l'opció més segura en scripts.
+:::
+
+## Exercici 7: PID 1 i senyals
+
+Feu servir aquest programa, que espera indefinidament i, si rep un argument, instal·la un gestor de `SIGTERM`:
+
+``` python
+# app.py
+import signal, sys, time
+if len(sys.argv) > 1:
+    signal.signal(signal.SIGTERM, lambda s, f: sys.exit(0))
+while True:
+    time.sleep(1)
+```
+
+Per a cada variant, construïu la imatge, engegueu-la amb `docker run -d --name s <imatge>` (o amb `--init` on s'indiqui), mesureu `time docker stop s` i mireu el codi amb `docker inspect -f '{{.State.ExitCode}}' s`. **Predigueu primer** el resultat.
+
+| Variant | `CMD` |
+|:--|:--|
+| A | `CMD ["python", "app.py"]` |
+| B | `CMD ["python", "app.py", "gestiona"]` |
+| C | `CMD python app.py gestiona` |
+| D | `CMD ["/app/entrypoint.sh"]`, amb `entrypoint.sh` = `#!/bin/sh` + `python /app/app.py gestiona` |
+| E | com la D, però amb `exec python /app/app.py gestiona` |
+| F | com la A, executada amb `docker run --init` |
+
+La base és `FROM python:3.13-slim`, amb `WORKDIR /app` i `COPY . .`, i `entrypoint.sh` ha de ser executable.
+
+::: {.callout-tip collapse="true" title="Solució"}
+| Variant | Temps | Codi | Per què |
+|:--|:-:|:-:|:--|
+| A | ~10 s | 137 | Python és el PID 1 i no té gestor de `SIGTERM`: el nucli ignora el senyal, i Docker l'acaba matant amb `SIGKILL`. |
+| B | < 1 s | 0 | Python és el PID 1 **i** té gestor: surt amb `sys.exit(0)`. |
+| C | ~10 s | 137 | Forma *shell*: el PID 1 és `/bin/sh -c`. A Debian, `sh` és `dash`, que no reenvia el senyal, i Python no el rep mai. |
+| D | ~10 s | 137 | El mateix: el PID 1 és la shell de l'script, i Python és el seu fill. |
+| E | < 1 s | 0 | `exec` substitueix la shell per Python, que passa a ser el PID 1 i té gestor. |
+| F | < 1 s | 143 | `docker-init` és el PID 1 i reenvia el `SIGTERM` a Python. Python no és el PID 1 i no té gestor, de manera que l'acció per defecte el mata: 143 = 128 + 15. |
+
+Conclusió: perquè `docker stop` sigui immediat, el senyal ha d'**arribar** al programa (forma *exec* o `exec`) i el programa l'ha de **gestionar**. Si no el gestiona, `--init` ho resol.
+:::
+
+## Exercici 8: `CMD` i `ENTRYPOINT`
+
+``` dockerfile
+FROM debian:trixie-slim
+ENTRYPOINT ["echo", "Hola"]
+CMD ["món"]
+```
+
+Construïu-la com a `saluda`. **Abans d'executar**, escriviu què mostrarà cada ordre. Després comproveu-ho.
+
+1.  `docker run --rm saluda`
+2.  `docker run --rm saluda AMSA`
+3.  `docker run --rm saluda --help`
+4.  `docker run --rm --entrypoint ls saluda`
+5.  `docker run --rm --entrypoint ls saluda -l /`
+6.  Canvieu l'`ENTRYPOINT` a la forma *shell* (`ENTRYPOINT echo Hola`) i torneu a executar l'1 i el 2.
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  `Hola món`: `ENTRYPOINT` + `CMD`.
+2.  `Hola AMSA`: els arguments substitueixen el `CMD`, i l'`ENTRYPOINT` es manté.
+3.  `Hola --help`: `echo` no interpreta `--help`, només l'escriu.
+4.  El contingut de `/`. En canviar l'`ENTRYPOINT` amb `--entrypoint`, Docker també descarta el `CMD` de la imatge (si no, s'executaria `ls món`), i `ls` s'executa sense arguments al directori de treball, que és `/`.
+5.  `ls -l /`: els arguments que van després del nom de la imatge s'afegeixen al nou `ENTRYPOINT`.
+6.  Totes dues mostren només `Hola`. Amb la forma *shell*, Docker executa `/bin/sh -c "echo Hola"`, i ignora tant el `CMD` com els arguments de `docker run`. Per això l'`ENTRYPOINT` s'ha d'escriure sempre en forma *exec*.
+:::
+
+## Exercici 9: Multistage i binaris estàtics
+
+``` c
+// hola.c
+#include <stdio.h>
+int main(void) { puts("Hola des de scratch"); return 0; }
+```
+
+1.  Construïu la imatge multistage de les diapositives i executeu-la. Compareu la mida de la imatge final amb la de `gcc:14`.
+2.  Traieu `-static` de la línia de `gcc` i torneu a construir i executar. Quin error dona? Per què, si el fitxer `/hola` existeix?
+3.  Proposeu dues maneres d'arreglar-ho sense tornar a posar `-static`.
+4.  Dins de la imatge final, proveu `docker run --rm -it <imatge> sh`. Què passa? Quin avantatge i quin inconvenient té?
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  La imatge final ocupa menys d'1 MB, i `gcc:14` més d'un giga.
+2.  `exec /hola: no such file or directory`. El fitxer existeix, però un binari dinàmic necessita el carregador `/lib64/ld-linux-x86-64.so.2` (a ARM, `/lib/ld-linux-aarch64.so.1`) i la biblioteca `libc.so.6`, i a `scratch` no hi són. L'error es refereix al carregador, que no existeix. És el mateix problema que vau resoldre amb `ldd` a la demo de la sessió anterior.
+3.  Hi ha dues opcions:
+    -   Fer servir com a segona etapa una imatge que ja tingui `libc`, com `debian:trixie-slim` o una imatge *distroless*.
+    -   Copiar també el carregador i les biblioteques que mostra `ldd hola` des de la primera etapa.
+4.  Falla, perquè no hi ha cap `sh` a la imatge. L'avantatge és que un intrús no té cap eina. L'inconvenient és que, per depurar, tampoc no en teniu vosaltres: cal fer-ho des del host o amb un contenidor auxiliar.
+:::
+
+## Exercici 10: Multistage amb Go i el parany de CGO
+
+Teniu aquest servidor web en Go (`main.go`):
+
+``` go
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"os"
+)
+
+func main() {
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintln(w, "Hola des d'un contenidor")
+	})
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	fmt.Printf("Servidor al port %s\n", port)
+	if err := http.ListenAndServe(":"+port, nil); err != nil {
+		panic(err)
+	}
+}
+```
+
+1.  Escriviu un `single-stage.Dockerfile` basat en `golang:1.25` que compili (`go build -o app main.go`) i executi l'aplicació. Construïu-lo i proveu-lo (`-p 8080:8080`).
+2.  Escriviu un `multi-stage.Dockerfile` que compili a `golang:1.25` i copiï **només** el binari a `alpine`. Construïu-lo i executeu-lo. Funciona? Per què?
+3.  Arregleu-lo i feu que la segona etapa sigui `scratch`. Compareu les mides de les tres imatges.
+4.  Aquesta aplicació, a `scratch`, podria fer peticions HTTPS a un altre servei? Què li faltaria?
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  ``` dockerfile
+    FROM golang:1.25
+    WORKDIR /src
+    COPY main.go .
+    RUN go build -o app main.go
+    CMD ["./app"]
+    ```
+
+    Funciona, però la imatge ocupa més d'un giga: conté tot el compilador de Go.
+2.  Amb una segona etapa `FROM alpine` + `COPY --from=build /src/app /app`, el contenidor **no arrenca**: `exec /app: no such file or directory`. A la imatge `golang`, que és Debian i té `gcc`, Go compila amb CGO activat, i el paquet `net` enllaça dinàmicament amb la `libc` de glibc. Alpine fa servir musl i no té el carregador de glibc. És el mateix problema que el binari C sense `-static` de l'exercici anterior: `ldd app` a la primera etapa ho mostra.
+3.  ``` dockerfile
+    FROM golang:1.25 AS build
+    WORKDIR /src
+    COPY main.go .
+    RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o app main.go
+
+    FROM scratch
+    COPY --from=build /src/app /app
+    USER 65534
+    EXPOSE 8080
+    CMD ["/app"]
+    ```
+
+    `CGO_ENABLED=0` genera un binari completament estàtic, i `-ldflags="-s -w"` en treu la informació de depuració. Ordres de magnitud: més d'1 GB (una etapa), uns 15 MB (alpine + binari) i uns 5 MB (`scratch`).
+4.  No: a `scratch` no hi ha els certificats de les autoritats de certificació, i qualsevol connexió TLS fallaria en verificar el servidor. Caldria copiar-los de la primera etapa (`COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/`). Passa el mateix amb les zones horàries (`/usr/share/zoneinfo`), si l'aplicació les fa servir.
+:::
+
+## Exercici 11: Contingut estàtic amb nginx i multistage amb Node
+
+**Part A.** Creeu un directori amb un `index.html` que digui `Hola, Docker!` i un Dockerfile basat en `nginx:alpine` que el serveixi. Executeu-lo publicant el port 8080 del host al 80 del contenidor i comproveu-ho amb el navegador o amb `curl localhost:8080`.
+
+**Part B.** Creeu una aplicació React amb Vite sense instal·lar Node al host:
+
+``` bash
+docker run --rm -it --user $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/w -w /w \
+    node:22 npm create vite@latest frontend -- --template react
+```
+
+1.  Per què fem servir `--user` i `-e HOME=/tmp` en aquesta ordre? Què passaria sense `--user`?
+2.  Escriviu una imatge d'una sola etapa, basada en `node:22`, que instal·li les dependències, construeixi l'aplicació (`npm run build`) i la serveixi amb `npm run preview -- --host 0.0.0.0` (port 4173).
+3.  Escriviu una imatge multistage que construeixi a `node:22` i serveixi només el resultat (`dist/`) amb `nginx:alpine`.
+4.  Compareu les mides. Quines coses de la primera imatge no calen per servir l'aplicació?
+
+::: {.callout-tip collapse="true" title="Solució"}
+**Part A.**
+
+``` dockerfile
+FROM nginx:alpine
+COPY index.html /usr/share/nginx/html/index.html
+```
+
+``` bash
+docker build -t web . && docker run -d -p 8080:80 --name web web
+```
+
+No cal `CMD`: l'hereta de `nginx:alpine`. `EXPOSE` tampoc no obriria res: el port el publica `-p 8080:80`.
+
+**Part B.**
+
+1.  Sense `--user`, `npm` s'executa com a root dins del contenidor, i tots els fitxers de `frontend/` serien de root al host (root dins és root fora). Amb `--user`, són del vostre usuari. `HOME=/tmp` cal perquè aquest UID no té cap directori personal dins de la imatge, i `npm` hi vol escriure la seva memòria cau.
+2.  ``` dockerfile
+    FROM node:22
+    WORKDIR /app
+    COPY package*.json .
+    RUN npm ci
+    COPY . .
+    RUN npm run build
+    EXPOSE 4173
+    CMD ["npm", "run", "preview", "--", "--host", "0.0.0.0"]
+    ```
+
+    `npm ci` instal·la exactament el que diu `package-lock.json`. Cal un `.dockerignore` amb `node_modules` i `dist`.
+3.  ``` dockerfile
+    FROM node:22 AS build
+    WORKDIR /app
+    COPY package*.json .
+    RUN npm ci
+    COPY . .
+    RUN npm run build
+
+    FROM nginx:alpine
+    COPY --from=build /app/dist /usr/share/nginx/html
+    ```
+4.  La primera supera el giga, i la segona és poc més que `nginx:alpine` (unes desenes de MB). Per servir fitxers estàtics no calen ni Node, ni `npm`, ni `node_modules`, ni el codi font. Només calen els fitxers de `dist/` i un servidor web.
+:::
+
+## Exercici 12: Etiquetes i digests
+
+``` bash
+docker pull python:3.13-slim
+docker image ls --digests python
+docker tag python:3.13-slim amsa/python:prova
+docker image ls | grep python
+```
+
+1.  Quin *digest* té `python:3.13-slim`? Quin `IMAGE ID` tenen `python:3.13-slim` i `amsa/python:prova`? Què ha fet realment `docker tag`?
+2.  Executeu `docker run --rm python@sha256:<digest> python --version`. Per què aquesta ordre donarà el mateix resultat d'aquí a un any, i `docker run python:3.13-slim` potser no?
+3.  Construïu una imatge amb `FROM python:3.13-slim@sha256:<digest>`. Què passaria si algú moviés l'etiqueta `3.13-slim` a una imatge nova?
+4.  Construïu `amsa:be` (exercici 3) i mireu-ne els `RepoDigests`. Per què surt buit?
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  Tenen el mateix `IMAGE ID`: `docker tag` no copia res, només afegeix un segon nom a la mateixa imatge.
+2.  El *digest* identifica el contingut. Si aquell contingut canviés, el *digest* seria un altre. L'etiqueta, en canvi, el propietari la pot moure a una imatge nova (per exemple, amb un pegat de seguretat) en qualsevol moment.
+3.  No passaria res: si hi ha *digest*, Docker no fa cas de l'etiqueta. L'etiqueta només serveix perquè les persones sàpiguen de quina versió es tracta. Per actualitzar, cal canviar el *digest* a mà, amb un *commit* que es pot revisar.
+4.  `RepoDigests` és el *digest* del manifest **en un registre**. Una imatge que només heu construït localment i no heu pujat mai no en té cap.
+:::
+
+## Exercici 13: Un registre propi
+
+``` bash
+docker run -d -p 5000:5000 --name reg registry:3
+docker tag amsa:be localhost:5000/amsa:1
+docker push localhost:5000/amsa:1
+curl -s localhost:5000/v2/_catalog
+curl -s localhost:5000/v2/amsa/tags/list
+```
+
+1.  Què retornen les dues crides `curl`? Què és realment un registre?
+2.  Torneu a fer el `push`. Què diu per a cada capa? Per què?
+3.  Esborreu les imatges locals (`docker rmi localhost:5000/amsa:1 amsa:be`) i feu `docker pull localhost:5000/amsa:1`. Funciona?
+4.  Quin nom hauria de tenir la imatge per pujar-la al vostre ECR del laboratori? I què vol dir el nom `python:3.13` sense registre?
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  `{"repositories":["amsa"]}` i `{"name":"amsa","tags":["1"]}`. Un registre és un servidor HTTP que guarda blobs (capes i configuracions) i manifests, i els serveix per *digest* i per etiqueta. És l'API de distribució d'OCI.
+2.  `Layer already exists` per a cada capa: les capes s'identifiquen pel *digest*, i el registre ja les té.
+3.  Sí, es descarrega del registre local. (Docker accepta `localhost` sense HTTPS; qualsevol altra adreça necessitaria TLS o configurar-la com a insegura.)
+4.  `<compte>.dkr.ecr.<regió>.amazonaws.com/amsa:1`, després d'un `docker login` amb les credencials d'ECR. El nom de la imatge comença sempre pel registre. `python:3.13` és una abreviatura de `docker.io/library/python:3.13`: el registre per defecte és Docker Hub, i `library` és l'espai de les imatges oficials.
+:::
+
+## Exercici 14: Arquitectures
+
+``` bash
+uname -m
+docker manifest inspect debian:trixie-slim | jq '.manifests[].platform'
+docker run --rm --platform linux/arm64 debian:trixie-slim uname -m     # a x86_64
+```
+
+(Si la vostra màquina és ARM, feu servir `--platform linux/amd64`.)
+
+1.  Per a quantes arquitectures existeix `debian:trixie-slim`? Quin element de la imatge OCI ho diu?
+2.  Què passa amb el `docker run --platform` d'una altra arquitectura? Per què, si la imatge s'ha descarregat bé?
+3.  Executeu `docker run --privileged --rm tonistiigi/binfmt --install arm64` i torneu a provar-ho. Què ha canviat? Quin mecanisme del nucli ho fa possible?
+4.  Per què l'ordre de l'apartat 3 necessita `--privileged`? Ho faríeu en un servidor de producció?
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  Per a diverses arquitectures (`amd64`, `arm64`, `arm`, `386`, `ppc64le`, `s390x`...). Ho diu l'**índex**: és una llista de manifests, un per plataforma.
+2.  Falla amb `exec format error`. La imatge s'ha descarregat, però els binaris són per a ARM, i el nucli d'una màquina x86 no els pot executar. Un contenidor no té processador propi, igual que no té nucli propi.
+3.  Ara mostra `aarch64`. La imatge `binfmt` registra QEMU (`qemu-aarch64`) a `binfmt_misc`. Quan el nucli troba un binari ARM, crida QEMU automàticament perquè l'emuli. És el `qemu-user` que vau fer servir a mà a la unitat 01. Funciona, però és molt més lent.
+4.  Perquè modifica una configuració global del nucli del host (`/proc/sys/fs/binfmt_misc`), cosa que requereix privilegis que un contenidor normal no té. En producció, és millor instal·lar el paquet de la distribució (per exemple, `qemu-user-binfmt` a Debian) que no pas executar un contenidor privilegiat de tercers. I, sobretot, és millor construir imatges per a l'arquitectura correcta amb `buildx`.
+:::
+
+## Exercici 15: Arregla i mesura
+
+Teniu aquesta aplicació:
+
+``` python
+# app.py
+from flask import Flask
+app = Flask(__name__)
+
+@app.get("/")
+def index():
+    return "Hola AMSA\n"
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=8000)
+```
+
+``` text
+# requirements.txt
+flask==3.1.*
+gunicorn==23.*
+```
+
+i aquest Dockerfile:
+
+``` dockerfile
+FROM python
+COPY . /
+RUN pip install -r requirements.txt
+RUN apt-get update
+RUN apt-get install -y curl
+CMD python app.py
+```
+
+1.  Construïu-lo i apunteu-ne la mida, el temps de reconstrucció després de canviar una línia d'`app.py`, i el temps de `docker stop`.
+2.  Escriviu-ne una versió corregida i justifiqueu cada canvi.
+3.  Torneu a mesurar les tres coses i compareu-les.
+4.  Comproveu que funciona: `docker run -d -p 8000:8000 --name web <imatge>` i `curl localhost:8000`.
+
+::: {.callout-tip collapse="true" title="Solució"}
+Una versió corregida:
+
+``` dockerfile
+FROM python:3.13-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+USER nobody
+EXPOSE 8000
+CMD ["gunicorn", "-b", "0.0.0.0:8000", "app:app"]
+```
+
+amb un `.dockerignore` que exclogui `.git`, `.venv`, `__pycache__` i `.env`.
+
+Els canvis:
+
+-   **Base fixada i `slim`**, en lloc de `python` (`latest`, imatge completa): la mida baixa de més d'1 GB a uns 150 MB.
+-   **`WORKDIR`**: el codi no es barreja amb el sistema a `/`.
+-   **`requirements.txt` abans del codi**: canviar `app.py` ja no reinstal·la les dependències, i la reconstrucció passa d'unes quantes desenes de segons a uns pocs.
+-   **`--no-cache-dir`**: la memòria cau de `pip` no queda a la imatge.
+-   **Fora `curl` i les capes d'`apt`**: l'aplicació no els necessita. Si calguessin, `update` i `install` haurien d'anar en un sol `RUN` que també netegés les llistes.
+-   **`USER nobody`**: no s'executa com a root.
+-   **`CMD` en forma *exec* amb gunicorn**: gunicorn és el PID 1 i gestiona `SIGTERM`, de manera que `docker stop` passa de ~10 s a menys d'un segon. A més, el servidor de desenvolupament de Flask no s'ha de fer servir en producció.
+
+Les xifres exactes depenen de la màquina i de la xarxa. El que s'ha de veure és l'ordre de magnitud de cada millora.
+:::
+
+## Exercici 16 (extra): Contenidors que es parlen
+
+Aquest exercici avança la sessió de xarxes. Teniu aquesta aplicació (`amsa-app.py`), que compta les visites amb Redis:
+
+``` python
+from flask import Flask
+import redis
+
+app = Flask(__name__)
+r = redis.Redis(host="amsa-redis", port=6379)
+r.ping()
+
+@app.route("/")
+def index():
+    return f"Visites: {r.incr('comptador')}\n"
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)
+```
+
+``` dockerfile
+FROM python:3.13-slim
+WORKDIR /app
+RUN pip install --no-cache-dir flask redis
+COPY amsa-app.py .
+EXPOSE 5000
+CMD ["python", "amsa-app.py"]
+```
+
+``` bash
+docker build -t amsa-app .
+docker run -d --name amsa-redis redis:8
+docker run --rm -p 5000:5000 amsa-app
+```
+
+1.  L'aplicació s'atura de seguida. Quin error dona? Per què, si el contenidor `amsa-redis` existeix i funciona?
+2.  Feu que funcioni sense fer servir l'adreça IP de Redis. Comproveu-ho amb diversos `curl localhost:5000`.
+3.  Compareu `docker run --rm amsa-app cat /etc/resolv.conf` a la xarxa per defecte i a la vostra xarxa. Què hi veieu?
+4.  Antigament es feia servir `--link amsa-redis`. Per què ja no es recomana?
+
+::: {.callout-tip collapse="true" title="Solució"}
+1.  `redis.exceptions.ConnectionError: Error -2 connecting to amsa-redis:6379. Name or service not known.` A la xarxa `bridge` per defecte, Docker **no** resol els noms dels contenidors: només s'hi poden connectar per IP.
+2.  Amb una xarxa definida per l'usuari, que té un servidor DNS integrat:
+
+    ``` bash
+    docker network create amsa-net
+    docker rm -f amsa-redis
+    docker run -d --name amsa-redis --network amsa-net redis:8
+    docker run --rm -p 5000:5000 --network amsa-net amsa-app
+    ```
+
+    Cada `curl` incrementa el comptador.
+3.  A la xarxa per defecte, `resolv.conf` és una còpia del del host. A la vostra xarxa, el servidor és `127.0.0.11`: el DNS integrat de Docker, que coneix els noms dels contenidors d'aquella xarxa.
+4.  `--link` és una funció antiga i obsoleta: només funciona a la xarxa per defecte, es basa a escriure `/etc/hosts`, és unidireccional i no s'actualitza si el contenidor canvia d'IP. Les xarxes definides per l'usuari ho resolen tot, i és el que fan servir Docker Compose i els orquestradors.
+:::
+
+## Repte: la imatge més petita
+
+Si teniu temps: partiu de la vostra solució de l'exercici 15 i aconseguiu la imatge **més petita possible** que continuï funcionant. Guanya qui tingui la mida més petita i passi totes les comprovacions.
+
+**Regles**
+
+1.  No es poden modificar `app.py` ni `requirements.txt` (versions incloses).
+2.  Només es poden fer servir imatges oficials de Docker Hub i `scratch`.
+3.  La imatge s'ha d'engegar amb un simple `docker run -p 8000:8000 <imatge>`, sense arguments.
+4.  Ha de passar totes les comprovacions de `comprova.sh`: respondre `Hola AMSA`, no tenir cap procés com a root i aturar-se en menys de 2 segons. La mida és la que dona el mateix script.
+5.  En cas d'empat, guanya el Dockerfile més curt i llegible.
+
+``` bash
+#!/bin/bash
+# comprova.sh: ús ./comprova.sh <imatge>
+img=${1:?Ús: $0 <imatge>}
+errors=0
+docker rm -f repte >/dev/null 2>&1
+if ! docker run -d --name repte -p 8000:8000 "$img" >/dev/null; then
+  echo "FAIL  el contenidor no arrenca"; exit 1
+fi
+resposta=""
+for i in $(seq 20); do
+  resposta=$(curl -fs localhost:8000/) && break
+  sleep 0.5
+done
+if [ "$resposta" = "Hola AMSA" ]; then echo "OK    respon 'Hola AMSA'"
+else echo "FAIL  no respon correctament"; errors=$((errors+1)); fi
+if docker top repte -eo uid | tail -n +2 | grep -qx ' *0'; then
+  echo "FAIL  hi ha processos com a root"; errors=$((errors+1))
+else echo "OK    cap procés com a root"; fi
+t0=$(date +%s%N); docker stop repte >/dev/null; t1=$(date +%s%N)
+ms=$(( (t1 - t0) / 1000000 ))
+if [ "$ms" -lt 2000 ]; then echo "OK    docker stop en ${ms} ms"
+else echo "FAIL  docker stop en ${ms} ms"; errors=$((errors+1)); fi
+docker rm repte >/dev/null
+mida=$(docker image inspect -f '{{.Size}}' "$img")
+echo "MIDA  $(( mida / 1000000 )) MB ($mida bytes)"
+[ "$errors" -eq 0 ] && echo "VÀLIDA" || echo "NO VÀLIDA ($errors errors)"
+```
+
+Quan acabeu, responeu: la vostra imatge és la que posaríeu en producció? Què hi heu guanyat i què hi heu perdut?
+
+::: {.callout-note collapse="true" title="Pista 1: on és el pes?"}
+Abans d'optimitzar, mesureu. `docker history <imatge>` us diu quina capa pesa més. Per mirar dins d'una capa:
+
+``` bash
+docker run --rm --entrypoint sh <imatge> -c 'du -sh /usr/local/lib/python3*/site-packages/* | sort -h | tail'
+```
+
+Quasi tot el pes és de la imatge base. Quines variants oficials de `python` hi ha, a més de `-slim`?
+:::
+
+::: {.callout-note collapse="true" title="Pista 2: esborrar no aprima"}
+Podeu pensar a esborrar de la imatge base el que l'aplicació no necessita (`pip`, `ensurepip`, `apk`...). Però recordeu l'exercici 3: si ho esborreu en un `RUN` del vostre Dockerfile, les capes de la base continuen tenint-ho tot. Com podeu fer una imatge final que **no** contingui les capes de la base? (Penseu en multistage i en `scratch`.)
+:::
+
+::: {.callout-note collapse="true" title="Pista 3: no oblideu les altres regles"}
+Una imatge molt petita que s'executa com a root, o que triga 10 s a aturar-se, no és vàlida. Reviseu `USER` i la forma del `CMD`. Si partiu de `scratch`, no hi haurà `/etc/passwd`: podeu fer servir un UID numèric (`USER 65534`).
+:::
+
+::: {.callout-tip collapse="true" title="Solució"}
+Ordres de magnitud orientatius (les xifres exactes depenen de les versions):
+
+| Nivell | Idea | Mida aproximada |
+|:--|:--|:-:|
+| 0 | `FROM python` (exercici 15, abans d'arreglar) | > 1 GB |
+| 1 | `python:3.13-slim` (exercici 15 arreglat) | ~150 MB |
+| 2 | `python:3.13-alpine`: musl i un sistema base mínim | ~60 MB |
+| 3 | Alpine + esborrar `pip`, `ensurepip`, `apk`... i aplanar en `scratch` | per sota de 50 MB |
+
+Una possible solució de nivell 3:
+
+``` dockerfile
+FROM python:3.13-alpine AS build
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt \
+ && pip uninstall -y pip \
+ && rm -rf /usr/local/lib/python3.13/ensurepip /usr/local/lib/python3.13/idlelib \
+           /usr/local/lib/python3.13/tkinter /usr/local/lib/python3.13/turtledemo \
+           /sbin/apk /etc/apk /lib/apk /usr/share/apk /var/cache/apk
+COPY app.py .
+
+FROM scratch
+COPY --from=build / /
+WORKDIR /app
+ENV PATH=/usr/local/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1
+USER 65534
+EXPOSE 8000
+CMD ["gunicorn", "-b", "0.0.0.0:8000", "app:app"]
+```
+
+La clau és el **`COPY --from=build / /` sobre `scratch`**. Totes les capes de l'etapa de construcció s'aplanen en una de sola, que ja no conté el que s'ha esborrat. Si fem els mateixos `rm` en un `RUN` a sobre de `python:3.13-alpine`, la imatge **no** s'aprimeix. És l'exercici 3 un altre cop.
+
+Les altres regles es compleixen així:
+
+-   `USER 65534` (`nobody`) fa que no hi hagi cap procés com a root.
+-   La forma *exec* amb gunicorn fa que el `SIGTERM` arribi a un programa que el gestiona.
+
+**I la pregunta final.** No necessàriament la posaríeu en producció:
+
+-   **Què hi heu guanyat:** menys bytes per descarregar i emmagatzemar, i menys eines a l'abast d'un intrús (no hi ha `pip` ni `apk`).
+-   **Què hi heu perdut:**
+    -   Les capes ja no es comparteixen amb altres imatges `python:3.13-alpine`.
+    -   Els escàners de vulnerabilitats no poden identificar la imatge base, i per tant no saben quins pegats us falten.
+    -   Per actualitzar cal reconstruir-ho tot.
+    -   Sense `apk` ni `pip`, depurar costa més.
+    -   musl es comporta diferent de glibc en alguns casos (DNS, rendiment, *wheels* que no existeixen per a musl).
+
+    En molts equips, el compromís raonable és el nivell 1 o el 2.
+:::

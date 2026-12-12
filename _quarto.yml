@@ -99,6 +99,7 @@ website:
             - section: Pralabs 
               contents: 
                 - modules/unit-05/pralabs/01-virt.qmd
+                - modules/unit-05/pralabs/02-virt.qmd
 
     - section: "Exàmens"
       contents:
