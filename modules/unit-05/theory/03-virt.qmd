@@ -1,0 +1,530 @@
+---
+title: "Contenidors (III)"
+subtitle: "Aplicacions multicontenidor amb Docker Compose"
+author: "Jordi Mateo Fornés"
+
+format:
+  revealjs:
+    theme: [simple, ../../../_extensions/udl-course/styles/revealjs.scss, ../../../styles/slides.scss]
+    filters: [ ../../../_extensions/udl-course/components.lua]
+    transition: fade
+    slide-number: true
+    incremental: true
+    chalkboard: false
+    slide-level: 2
+    width: 1600
+    height: 900
+    margin: 0.08
+    center: false
+    footer: 'Administració i Manteniment de Sistemes i Aplicacions (AMSA) &nbsp; <a href="/index.html" class="home-link" aria-label="Inici"><svg class="home-icon" viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 52 C27 43 39 31 60 12 C78 30 93 42 108 51" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 48 C25 64 25 76 24 87 C35 84 45 85 53 87 M95 48 C95 64 95 76 97 87 C87 84 77 85 68 87" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 87V70 C51 64 55 60 60 60 C65 60 69 64 69 70V87Z" fill="currentColor"/><path d="M82 29V17 C82 14 84 13 87 13H94 C96 13 97 15 96 17 C94 20 93 24 94 32Z" fill="currentColor"/></svg></a>'
+editor: visual
+---
+
+## Objectius de la sessió
+
+::: {.objectius title="En acabar la sessió, has de ser capaç de"}
+-   Descriure una aplicació de diversos contenidors en un fitxer **`compose.yaml`** i gestionar-ne el cicle de vida.
+-   Explicar com es comuniquen els serveis: **noms de servei**, xarxes i la diferència entre `ports` i la xarxa interna.
+-   Configurar els serveis amb **variables d'entorn**, **volums** i scripts d'inicialització, i preveure quan s'executen.
+-   Controlar l'ordre d'arrencada amb `depends_on` i **`healthcheck`**.
+-   Passar d'un entorn de **desenvolupament** a un de **producció**: fitxers combinats, secrets, `read_only` i límits.
+:::
+
+# Del `docker run` a Compose
+
+## Una aplicació, tres ordres i molts paràmetres
+
+``` bash
+docker network create notes
+docker volume create dades
+docker run -d --name db --network notes \
+  -e POSTGRES_USER=app -e POSTGRES_PASSWORD=secret -e POSTGRES_DB=notes \
+  -v dades:/var/lib/postgresql/data postgres:17
+docker build -t notes-api ./api
+docker run -d --name api --network notes -p 8000:8000 \
+  -e DATABASE_URL=postgres://app:secret@db:5432/notes notes-api
+```
+
+-   Cal recordar tots els paràmetres, i en l'**ordre** correcte.
+-   Per aturar-ho, cal anar contenidor per contenidor. Per compartir-ho, cal enviar un script.
+-   I si la base de dades encara no està llesta quan arrenca l'API?
+
+## El mateix, declarat en un fitxer
+
+::: columns
+::: {.column width="55%"}
+``` {.yaml style="font-size: 0.9em;"}
+services:
+  api:
+    build: ./api
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgres://app:secret@db:5432/notes
+    depends_on:
+      - db
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: notes
+    volumes:
+      - dades:/var/lib/postgresql/data
+volumes:
+  dades:
+```
+:::
+::: {.column width="45%"}
+::: nonincremental
+| `docker run` | `compose.yaml` |
+|:--|:--|
+| `--name db` | el nom del servei |
+| imatge / `docker build` | `image:` / `build:` |
+| `-p 8000:8000` | `ports:` |
+| `-e CLAU=valor` | `environment:` |
+| `-v dades:/...` | `volumes:` |
+| `--network notes` | automàtica |
+:::
+
+-   `docker compose up -d` ho crea i ho engega tot.
+
+::: {.laboratori .fragment title="Proveu-ho"}
+[Descarregueu l'exemple complet](./src/03/diapo-05.zip){download="diapo-05.zip"}: API + PostgreSQL + una web per fer SQL.
+:::
+:::
+:::
+
+## El cicle de vida
+
+``` bash
+docker compose up -d --build      # construeix, crea i engega en segon pla
+docker compose ps                 # estat dels serveis
+docker compose logs -f api        # sortida d'un servei
+docker compose exec db psql -U app notes   # un procés nou dins d'un servei
+docker compose run --rm api sh    # un contenidor nou d'un servei, d'un sol ús
+docker compose config             # el fitxer final, ja processat
+docker compose down               # atura i esborra contenidors i xarxa
+docker compose down -v            # ... i també els volums amb nom
+```
+
+-   El **projecte** pren el nom del directori: contenidors `notes-db-1`, xarxa `notes_default`, volum `notes_dades`.
+-   `down` **no** esborra els volums: les dades sobreviuen. `down -v` sí.
+
+# Xarxes
+
+## Els serveis es troben pel nom
+
+-   Compose crea una xarxa per al projecte i hi connecta tots els serveis.
+-   Cada servei és accessible pel **seu nom**: Docker hi posa un servidor DNS (`127.0.0.11`).
+
+::: {.fragment}
+``` bash
+docker compose exec api getent hosts db      # 172.18.0.2   db
+docker compose exec api cat /etc/resolv.conf # nameserver 127.0.0.11
+```
+:::
+
+::: {.errorcomu .fragment title="localhost dins d'un contenidor és el mateix contenidor"}
+`DATABASE_URL=postgres://app:secret@localhost:5432/notes` dona `connection refused`: cada contenidor té el seu espai de noms de xarxa, i `localhost` és **ell mateix**, no el host ni els altres serveis. L'adreça de la base de dades és `db:5432`.
+:::
+
+::: {.bonapractica .fragment title="Feu servir el nom del servei"}
+``` {.yaml style="font-size: 1.2em;"}
+DATABASE_URL: postgres://app:secret@localhost:5432/notes   # ✗ el mateix contenidor
+DATABASE_URL: postgres://app:secret@db:5432/notes          # ✓ el servei db
+```
+:::
+
+## `ports`: només per entrar des de fora
+
+-   `ports: ["8000:8000"]` = `-p`: **port del host : port del contenidor**.
+-   Entre serveis no cal: l'API parla amb `db:5432`, el port **del contenidor**.
+-   `ports: ["8000"]` (un sol número) publica el port 8000 del contenidor a un port **aleatori** del host.
+-   Poseu els ports **entre cometes**: el YAML pot llegir `22:22` com un número en base 60.
+
+::: {.reflexio .fragment}
+``` yaml
+db:
+  image: postgres:17
+  ports:
+    - "5000:5000"
+```
+Què fa aquest `ports`? Ajuda l'API a connectar-se a la base de dades?
+:::
+
+::: {.solucio .fragment}
+Publica el port 5000 del host cap al 5000 del contenidor, però PostgreSQL escolta al **5432**: allà no hi respon ningú.
+I l'API **no el necessita**: parla amb `db:5432` per la xarxa de Compose. Per entrar-hi des del host (`psql`, DBeaver…): `"127.0.0.1:5432:5432"`.
+:::
+
+## Xarxes pròpies: qui pot parlar amb qui
+
+``` yaml
+services:
+  web:      { image: nginx:alpine, ports: ["80:80"], networks: [frontal] }
+  api:      { build: ./api, networks: [frontal, dades] }
+  db:       { image: postgres:17, networks: [dades] }
+
+networks:
+  frontal:
+  dades:
+    internal: true      # sense sortida a l'exterior
+```
+
+-   Un servei només veu (i resol) els serveis amb qui comparteix **alguna** xarxa.
+-   `web` no pot arribar a `db`; `api` és l'únic pont entre totes dues.
+
+::: {.errorcomu .fragment title="Xarxes separades per error"}
+Si `api` només és a `frontal` i `db` només a `dades`, l'API dona `could not translate host name db`: no comparteixen cap xarxa i el DNS no el coneix.
+:::
+
+::: {.bonapractica .fragment title="Connecteu l'API a totes dues xarxes"}
+``` {.yaml style="font-size: 1.2em;"}
+api: { build: ./api, networks: [frontal] }          # ✗ no veu db
+api: { build: ./api, networks: [frontal, dades] }   # ✓ comparteix dades amb db
+```
+:::
+
+# Configuració i dades
+
+## Variables d'entorn i el fitxer `.env`
+
+::: columns
+::: {.column width="50%"}
+``` yaml
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:-notes}
+  api:
+    env_file: api.env
+```
+:::
+::: {.column width="50%"}
+``` bash
+# .env (al costat de compose.yaml)
+DB_PASSWORD=secret
+
+# api.env (va directe al contenidor api)
+DATABASE_URL=postgres://app:secret@db:5432/notes
+```
+
+::: {.fragment}
+``` bash
+$ docker compose config | grep POSTGRES
+      POSTGRES_DB: notes          # valor per defecte
+      POSTGRES_PASSWORD: secret   # ve del .env
+$ docker compose exec api printenv DB_PASSWORD
+(no surt res: el .env no hi arriba)
+```
+:::
+:::
+:::
+
+-   `${VAR}` se substitueix **en llegir el fitxer**, amb valors de la shell o del `.env`. `${VAR:-x}` posa un valor per defecte. `$$` és un `$` literal.
+-   El `.env` **no** arriba als contenidors. Al contenidor només hi arriba el que digueu a `environment:` o `env_file:`.
+-   Els noms de les variables els decideix la **imatge**: `postgres` espera `POSTGRES_PASSWORD`, no `DB_PASSWORD`. Mireu-ne la documentació.
+
+## Volums: on viuen les dades
+
+``` yaml
+services:
+  db:
+    volumes:
+      - dades:/var/lib/postgresql/data     # volum amb nom: dades persistents
+      - ./init:/docker-entrypoint-initdb.d:ro   # bind mount: fitxers del projecte
+    tmpfs:
+      - /tmp                               # a memòria: es perd en reiniciar
+volumes:
+  dades:
+```
+
+-   El camí de dins ha de ser **on la imatge escriu les dades**. Si us equivoqueu, les dades van a la capa del contenidor (o a un volum anònim) i es perden amb `down`.
+-   `tmpfs` és memòria: perfecte per a `/tmp`, **mai** per a les dades d'una base de dades.
+
+::: {.errorcomu .fragment title="PostgreSQL 18 canvia el camí"}
+Fins a la versió 17, les dades són a `/var/lib/postgresql/data`. Des de la 18, la imatge oficial espera el volum a **`/var/lib/postgresql`**, i les dades van a `/var/lib/postgresql/18/docker`. Fixeu la versió de la imatge i seguiu-ne la documentació.
+:::
+
+## Inicialitzar la base de dades
+
+``` text
+init/
+├── 01-esquema.sql
+└── 02-dades.sql
+```
+
+-   La imatge `postgres` executa els fitxers de **`/docker-entrypoint-initdb.d`**, per ordre alfabètic.
+-   Només els `.sql`, `.sql.gz` i `.sh` (i similars). Un `esquema.psql` o un `esquema.txt` s'ignora.
+-   **Només la primera vegada**, quan el directori de dades és buit. Si el volum ja existeix, no s'executa res.
+
+::: {.errorcomu .fragment title="He canviat l'script i no passa res"}
+El volum ja té dades d'una arrencada anterior, i la inicialització no es repeteix. Per tornar a començar: `docker compose down -v && docker compose up -d`.
+:::
+
+# Ordre d'arrencada i salut
+
+## `depends_on` no espera que el servei estigui llest
+
+::: columns
+::: {.column width="50%"}
+``` yaml
+api:
+  depends_on:
+    - db
+```
+
+-   Només garanteix que `db` **s'engega abans**.
+-   PostgreSQL pot trigar uns segons a acceptar connexions, i l'API falla amb `connection refused`.
+:::
+::: {.column width="50%"}
+``` yaml
+api:
+  depends_on:
+    db:
+      condition: service_healthy
+db:
+  restart: unless-stopped  # si el procés acaba
+  healthcheck:
+    test: ["CMD", "pg_isready", "-U", "app", 
+    "-d", "notes"]
+    interval: 5s       # cada quant es prova
+    timeout: 3s        # màxim per prova
+    retries: 10        # 10 fallades → unhealthy
+    start_period: 10s  # marge inicial: no compta
+```
+:::
+:::
+
+-   Amb `condition: service_healthy`, Compose espera que el `healthcheck` de `db` passi.
+-   `restart: unless-stopped` torna a engegar el contenidor si el procés acaba (també després de reiniciar el servidor). Un contenidor `unhealthy` **no** es reinicia sol.
+
+## Escriure bé un `healthcheck`
+
+::: nonincremental
+| Forma | S'executa | Exemple |
+|:--|:--|:--|
+| `["CMD", "prog", "arg"]` | El programa directament | `["CMD", "pg_isready", "-U", "app"]` |
+| `["CMD-SHELL", "ordre"]` | Amb `/bin/sh -c` | `["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]` |
+| `"ordre"` (text) | Com `CMD-SHELL` | `"pg_isready -U app"` |
+:::
+
+::: {.concepte .fragment title="CMD o CMD-SHELL"}
+`CMD` executa el programa **directament**, sense shell: `$VAR`, `|`, `&&` o `||` no funcionen. `CMD-SHELL` passa l'ordre a `/bin/sh -c`, així que sí que funcionen, però la imatge ha de **tenir una shell**.
+:::
+
+::: {.errorcomu .fragment title="Barrejar les formes"}
+`["CMD", "pg_isready -U app"]` busca un programa que es diu literalment `pg_isready -U app`, amb espais. No el troba, i el servei queda `unhealthy` per sempre. Amb `CMD`, **un element per argument**.
+:::
+
+-   L'eina ha d'**existir dins de la imatge**: una imatge `slim` o `scratch` no té `curl`.
+
+# De desenvolupament a producció
+
+## Un fitxer base i fitxers que s'hi afegeixen
+
+::: columns
+::: {.column width="50%"}
+``` yaml
+# compose.override.yaml (desenvolupament)
+services:
+  api:
+    volumes:
+      - ./api:/app          # codi en viu
+    environment:
+      DEBUG: "1"
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"
+```
+:::
+::: {.column width="50%"}
+``` yaml
+# compose.prod.yaml (producció)
+services:
+  api:
+    image: registre/notes-api@sha256:...
+    restart: unless-stopped
+  db:
+    restart: unless-stopped
+```
+:::
+:::
+
+-   `docker compose up` llegeix `compose.yaml` **i** `compose.override.yaml` automàticament.
+-   A producció: `docker compose -f compose.yaml -f compose.prod.yaml up -d` (aquí l'*override* no es llegeix).
+-   `docker compose -f ... config` mostra el resultat de la combinació.
+
+::: {.exemple .fragment title="Abans i després"}
+::: columns
+::: {.column width="33%"}
+`compose.yaml`
+
+``` {.yaml style="font-size: 1.2em;"}
+api:
+  build: ./api
+```
+:::
+::: {.column width="33%"}
+`+ compose.override.yaml`
+
+``` {.yaml style="font-size: 1.2em;"}
+api:
+  environment:
+    DEBUG: "1"
+```
+:::
+::: {.column width="33%"}
+`= docker compose config`
+
+``` {.yaml style="font-size: 1.2em;"}
+api:
+  build: ./api
+  environment:
+    DEBUG: "1"
+```
+:::
+:::
+:::
+
+## Secrets
+
+``` yaml
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+
+secrets:
+  db_password:
+    file: ./db_password.txt
+```
+
+-   El secret apareix com un **fitxer** a `/run/secrets/db_password`, no com una variable d'entorn.
+-   Moltes imatges oficials accepten la variant `_FILE` de les seves variables.
+
+::: {.errorcomu .fragment title="Els permisos del fitxer viatgen amb ell"}
+Sense Swarm, un secret `file:` és un muntatge del fitxer del host, amb el **seu propietari i els seus permisos**. Si el fitxer és `0600` i el contenidor s'executa amb un altre UID (per exemple, 65532), el procés rep `permission denied`. Comproveu-ho amb `docker compose exec <servei> ls -ln /run/secrets`.
+:::
+
+::: {.laboratori .fragment title="Proveu-ho"}
+[Descarregueu el *notebook*](./src/03/diapo-20.zip){download="diapo-20.zip"}: aquest exemple pas a pas, amb Jupyter.
+:::
+
+## Endurir un servei
+
+``` yaml
+services:
+  api:
+    image: registre/notes-api@sha256:...       # imatge fixada pel digest: sempre la mateixa
+    user: "10001:10001"                        # no s'executa com a root
+    read_only: true                            # sistema de fitxers de només lectura
+    tmpfs:
+      - /tmp                                   # ...excepte /tmp, a memòria
+    cap_drop: [ALL]                            # sense cap capability
+    security_opt: ["no-new-privileges:true"]   # no pot guanyar privilegis (setuid, sudo)
+    restart: unless-stopped                    # es torna a engegar si el procés acaba
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }  # màxim mig CPU i 256 MB (cgroups)
+```
+
+-   Tot el que hem vist a les sessions I i II, ara declarat: usuari, *capabilities*, cgroups, *digest*.
+-   `read_only: true` fa el sistema de fitxers de només lectura: cal un `tmpfs` per als directoris on l'aplicació **ha d'escriure**.
+
+## Escalar un servei
+
+``` bash
+docker compose up -d --scale api=3
+```
+
+-   Compose crea `notes-api-1`, `-2` i `-3`, i el nom `api` resol a **totes** les IP.
+-   `ports: ["8000:8000"]` ho impedeix: tres contenidors no poden fer servir el mateix port del host (`port is already allocated`).
+-   `container_name:` també: un nom fix no es pot repetir.
+
+::: {.fragment}
+| Problema | Solució |
+|:--|:--|
+| Un sol contenidor `api` no dona l'abast, i si cau s'atura tot el servei | `--scale api=3`: tres rèpliques darrere del mateix nom `api` |
+| `ports: ["8000:8000"]`: un port del host només el pot fer servir un contenidor | No publicar ports a `api`: un *proxy* (nginx, Traefik) publica el port i reparteix cap a `api`. O un rang: `"8000-8002:8000"` |
+| `container_name:` fix | Treure'l i deixar que Compose posi els noms |
+:::
+
+::: columns
+::: {.column width="62%" .fragment}
+![](figures/03/escalar.svg){width="100%" fig-alt="El navegador entra pel port 8000 al proxy, que reparteix les peticions entre api-1, api-2 i api-3; totes tres parlen amb db."}
+:::
+::: {.column width="38%" .fragment}
+::: {.laboratori title="Proveu-ho"}
+[Descarregueu el *notebook*](./src/03/diapo-22.zip){download="diapo-22.zip"}: un proxy i tres rèpliques, i un botó *Login* per veure qui respon.
+:::
+:::
+:::
+
+## Compose o Kubernetes?
+
+::: nonincremental
+|   | Docker Compose | Kubernetes |
+|:--|:--|:--|
+| Objectiu | Desenvolupament, una sola màquina | Producció en clúster |
+| Màquines | Una | Moltes (nodes) |
+| Si cau un contenidor | `restart:` el torna a engegar | Es reprograma, si cal en un altre node |
+| Actualitzacions | Atura i torna a crear | Progressives (*rolling updates*), amb marxa enrere |
+| Secrets | Fitxers muntats | Objectes de l'API, xifrables |
+| Xarxa | Xarxes de Docker en un host | Xarxa de *pods* entre nodes (CNI) |
+:::
+
+-   Compose és molt útil en producció **en una sola màquina**. Quan calen diverses màquines, cal un orquestrador.
+
+## Exercici: diagnostica aquest `compose.yaml`
+
+::: {.exercici title="Troba els problemes (n'hi ha almenys sis)"}
+``` yaml
+services:
+  api:
+    build: ./api
+    ports: ["8000:80"]                 # l'API escolta al 8000
+    environment:
+      DATABASE_URL: postgres://app:${DB_PASSWORD}@localhost:5432/notes
+    depends_on: [db]
+  db:
+    image: postgres:latest
+    environment:
+      POSTGRES_PASS: ${DB_PASSWORD}
+    volumes:
+      - /tmp/pg:/var/lib/postgres
+      - ./init:/docker-entrypoint-initdb
+```
+:::
+
+## Exercici: diagnostica aquest `compose.yaml`
+
+::: {.solucio title="Solució"}
+1.  `ports: ["8000:80"]`: el contenidor escolta al 8000, no al 80. Ha de ser `"8000:8000"`.
+2.  `localhost` a `DATABASE_URL`: dins de l'API és l'API mateixa. Ha de ser `db`.
+3.  `depends_on` sense `healthcheck`: l'API pot arrencar abans que PostgreSQL accepti connexions.
+4.  `postgres:latest`: versió no fixada (i la 18 canvia el camí de les dades). Millor `postgres:17`.
+5.  `POSTGRES_PASS` no existeix: la imatge espera `POSTGRES_PASSWORD`, i sense contrasenya no arrenca.
+6.  `/var/lib/postgres` no és el directori de dades: les dades no van al muntatge.
+7.  `/tmp/pg` al host: un directori temporal per a dades persistents. Millor un volum amb nom.
+8.  `/docker-entrypoint-initdb` sense `.d`: els scripts no s'executen mai.
+:::
+
+
+## Resum
+
+::: {.resum}
+-   `compose.yaml` **declara** serveis, xarxes i volums; `up`, `down`, `logs`, `exec` i `config` en gestionen el cicle de vida.
+-   Els serveis es troben pel **nom**. `localhost` és el mateix contenidor. `ports` només és per entrar des de fora.
+-   `.env` omple el fitxer, no els contenidors. Els noms de les variables i els camins de dades els decideix la **imatge**.
+-   Els scripts d'inicialització només s'executen amb el volum **buit**.
+-   `depends_on` + `healthcheck` per esperar que un servei estigui llest. Amb `CMD`, un element per argument.
+-   Producció: fitxers combinats, *digest*, secrets amb els permisos correctes, `read_only` + `tmpfs`, límits.
+:::
+
