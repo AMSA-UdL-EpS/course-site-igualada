@@ -215,8 +215,8 @@ DATABASE_URL=postgres://app:secret@db:5432/notes
 ::: {.fragment}
 ``` bash
 $ docker compose config | grep POSTGRES
-      POSTGRES_DB: notes          # valor per defecte
-      POSTGRES_PASSWORD: secret   # ve del .env
+      POSTGRES_DB: notes        # per defecte
+      POSTGRES_PASSWORD: secret # del .env
 $ docker compose exec api printenv DB_PASSWORD
 (no surt res: el .env no hi arriba)
 ```
@@ -280,7 +280,7 @@ api:
 -   Només garanteix que `db` **s'engega abans**.
 -   PostgreSQL pot trigar uns segons a acceptar connexions, i l'API falla amb `connection refused`.
 :::
-::: {.column width="50%"}
+::: {.column width="50%" .fragment}
 ``` yaml
 api:
   depends_on:
