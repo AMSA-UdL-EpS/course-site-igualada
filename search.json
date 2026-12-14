@@ -1212,6 +1212,286 @@
     ]
   },
   {
+    "objectID": "modules/unit-05/theory/03-virt.html#objectius-de-la-sessió",
+    "href": "modules/unit-05/theory/03-virt.html#objectius-de-la-sessió",
+    "title": "Contenidors (III)",
+    "section": "Objectius de la sessió",
+    "text": "Objectius de la sessió\n\nObjectius d'Aprenentatge — En acabar la sessió, has de ser capaç de\n\nDescriure una aplicació de diversos contenidors en un fitxer compose.yaml i gestionar-ne el cicle de vida.\nExplicar com es comuniquen els serveis: noms de servei, xarxes i la diferència entre ports i la xarxa interna.\nConfigurar els serveis amb variables d’entorn, volums i scripts d’inicialització, i preveure quan s’executen.\nControlar l’ordre d’arrencada amb depends_on i healthcheck.\nPassar d’un entorn de desenvolupament a un de producció: fitxers combinats, secrets, read_only i límits.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#una-aplicació-tres-ordres-i-molts-paràmetres",
+    "href": "modules/unit-05/theory/03-virt.html#una-aplicació-tres-ordres-i-molts-paràmetres",
+    "title": "Contenidors (III)",
+    "section": "Una aplicació, tres ordres i molts paràmetres",
+    "text": "Una aplicació, tres ordres i molts paràmetres\ndocker network create notes\ndocker volume create dades\ndocker run -d --name db --network notes \\\n  -e POSTGRES_USER=app -e POSTGRES_PASSWORD=secret -e POSTGRES_DB=notes \\\n  -v dades:/var/lib/postgresql/data postgres:17\ndocker build -t notes-api ./api\ndocker run -d --name api --network notes -p 8000:8000 \\\n  -e DATABASE_URL=postgres://app:secret@db:5432/notes notes-api\n\nCal recordar tots els paràmetres, i en l’ordre correcte.\nPer aturar-ho, cal anar contenidor per contenidor. Per compartir-ho, cal enviar un script.\nI si la base de dades encara no està llesta quan arrenca l’API?",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#el-mateix-declarat-en-un-fitxer",
+    "href": "modules/unit-05/theory/03-virt.html#el-mateix-declarat-en-un-fitxer",
+    "title": "Contenidors (III)",
+    "section": "El mateix, declarat en un fitxer",
+    "text": "El mateix, declarat en un fitxer\n\n\nservices:\n  api:\n    build: ./api\n    ports:\n      - \"8000:8000\"\n    environment:\n      DATABASE_URL: postgres://app:secret@db:5432/notes\n    depends_on:\n      - db\n  db:\n    image: postgres:17\n    environment:\n      POSTGRES_USER: app\n      POSTGRES_PASSWORD: secret\n      POSTGRES_DB: notes\n    volumes:\n      - dades:/var/lib/postgresql/data\nvolumes:\n  dades:\n\n\n\n\ndocker run\ncompose.yaml\n\n\n\n\n--name db\nel nom del servei\n\n\nimatge / docker build\nimage: / build:\n\n\n-p 8000:8000\nports:\n\n\n-e CLAU=valor\nenvironment:\n\n\n-v dades:/...\nvolumes:\n\n\n--network notes\nautomàtica\n\n\n\n\ndocker compose up -d ho crea i ho engega tot.\n\n\nLaboratori (Lab) — Proveu-ho\nDescarregueu l’exemple complet: API + PostgreSQL + una web per fer SQL.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#el-cicle-de-vida",
+    "href": "modules/unit-05/theory/03-virt.html#el-cicle-de-vida",
+    "title": "Contenidors (III)",
+    "section": "El cicle de vida",
+    "text": "El cicle de vida\ndocker compose up -d --build      # construeix, crea i engega en segon pla\ndocker compose ps                 # estat dels serveis\ndocker compose logs -f api        # sortida d'un servei\ndocker compose exec db psql -U app notes   # un procés nou dins d'un servei\ndocker compose run --rm api sh    # un contenidor nou d'un servei, d'un sol ús\ndocker compose config             # el fitxer final, ja processat\ndocker compose down               # atura i esborra contenidors i xarxa\ndocker compose down -v            # ... i també els volums amb nom\n\nEl projecte pren el nom del directori: contenidors notes-db-1, xarxa notes_default, volum notes_dades.\ndown no esborra els volums: les dades sobreviuen. down -v sí.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#els-serveis-es-troben-pel-nom",
+    "href": "modules/unit-05/theory/03-virt.html#els-serveis-es-troben-pel-nom",
+    "title": "Contenidors (III)",
+    "section": "Els serveis es troben pel nom",
+    "text": "Els serveis es troben pel nom\n\nCompose crea una xarxa per al projecte i hi connecta tots els serveis.\nCada servei és accessible pel seu nom: Docker hi posa un servidor DNS (127.0.0.11).\n\n\ndocker compose exec api getent hosts db      # 172.18.0.2   db\ndocker compose exec api cat /etc/resolv.conf # nameserver 127.0.0.11\n\n\nError Comú — localhost dins d'un contenidor és el mateix contenidor\nDATABASE_URL=postgres://app:secret@localhost:5432/notes dona connection refused: cada contenidor té el seu espai de noms de xarxa, i localhost és ell mateix, no el host ni els altres serveis. L’adreça de la base de dades és db:5432.\n\n\nBona Pràctica — Feu servir el nom del servei\nDATABASE_URL: postgres://app:secret@localhost:5432/notes   # ✗ el mateix contenidor\nDATABASE_URL: postgres://app:secret@db:5432/notes          # ✓ el servei db",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#ports-només-per-entrar-des-de-fora",
+    "href": "modules/unit-05/theory/03-virt.html#ports-només-per-entrar-des-de-fora",
+    "title": "Contenidors (III)",
+    "section": "ports: només per entrar des de fora",
+    "text": "ports: només per entrar des de fora\n\nports: [\"8000:8000\"] = -p: port del host : port del contenidor.\nEntre serveis no cal: l’API parla amb db:5432, el port del contenidor.\nports: [\"8000\"] (un sol número) publica el port 8000 del contenidor a un port aleatori del host.\nPoseu els ports entre cometes: el YAML pot llegir 22:22 com un número en base 60.\n\n\nReflexió\ndb:\n  image: postgres:17\n  ports:\n    - \"5000:5000\"\nQuè fa aquest ports? Ajuda l’API a connectar-se a la base de dades?\n\n\nSolució\nPublica el port 5000 del host cap al 5000 del contenidor, però PostgreSQL escolta al 5432: allà no hi respon ningú. I l’API no el necessita: parla amb db:5432 per la xarxa de Compose. Per entrar-hi des del host (psql, DBeaver…): \"127.0.0.1:5432:5432\".",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#xarxes-pròpies-qui-pot-parlar-amb-qui",
+    "href": "modules/unit-05/theory/03-virt.html#xarxes-pròpies-qui-pot-parlar-amb-qui",
+    "title": "Contenidors (III)",
+    "section": "Xarxes pròpies: qui pot parlar amb qui",
+    "text": "Xarxes pròpies: qui pot parlar amb qui\nservices:\n  web:      { image: nginx:alpine, ports: [\"80:80\"], networks: [frontal] }\n  api:      { build: ./api, networks: [frontal, dades] }\n  db:       { image: postgres:17, networks: [dades] }\n\nnetworks:\n  frontal:\n  dades:\n    internal: true      # sense sortida a l'exterior\n\nUn servei només veu (i resol) els serveis amb qui comparteix alguna xarxa.\nweb no pot arribar a db; api és l’únic pont entre totes dues.\n\n\nError Comú — Xarxes separades per error\nSi api només és a frontal i db només a dades, l’API dona could not translate host name db: no comparteixen cap xarxa i el DNS no el coneix.\n\n\nBona Pràctica — Connecteu l'API a totes dues xarxes\napi: { build: ./api, networks: [frontal] }          # ✗ no veu db\napi: { build: ./api, networks: [frontal, dades] }   # ✓ comparteix dades amb db",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#variables-dentorn-i-el-fitxer-.env",
+    "href": "modules/unit-05/theory/03-virt.html#variables-dentorn-i-el-fitxer-.env",
+    "title": "Contenidors (III)",
+    "section": "Variables d’entorn i el fitxer .env",
+    "text": "Variables d’entorn i el fitxer .env\n\n\nservices:\n  db:\n    image: postgres:17\n    environment:\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n      POSTGRES_DB: ${DB_NAME:-notes}\n  api:\n    env_file: api.env\n\n# .env (al costat de compose.yaml)\nDB_PASSWORD=secret\n\n# api.env (va directe al contenidor api)\nDATABASE_URL=postgres://app:secret@db:5432/notes\n\n$ docker compose config | grep POSTGRES\n      POSTGRES_DB: notes        # per defecte\n      POSTGRES_PASSWORD: secret # del .env\n$ docker compose exec api printenv DB_PASSWORD\n(no surt res: el .env no hi arriba)\n\n\n\n${VAR} se substitueix en llegir el fitxer, amb valors de la shell o del .env. ${VAR:-x} posa un valor per defecte. $$ és un $ literal.\nEl .env no arriba als contenidors. Al contenidor només hi arriba el que digueu a environment: o env_file:.\nEls noms de les variables els decideix la imatge: postgres espera POSTGRES_PASSWORD, no DB_PASSWORD. Mireu-ne la documentació.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#volums-on-viuen-les-dades",
+    "href": "modules/unit-05/theory/03-virt.html#volums-on-viuen-les-dades",
+    "title": "Contenidors (III)",
+    "section": "Volums: on viuen les dades",
+    "text": "Volums: on viuen les dades\nservices:\n  db:\n    volumes:\n      - dades:/var/lib/postgresql/data     # volum amb nom: dades persistents\n      - ./init:/docker-entrypoint-initdb.d:ro   # bind mount: fitxers del projecte\n    tmpfs:\n      - /tmp                               # a memòria: es perd en reiniciar\nvolumes:\n  dades:\n\nEl camí de dins ha de ser on la imatge escriu les dades. Si us equivoqueu, les dades van a la capa del contenidor (o a un volum anònim) i es perden amb down.\ntmpfs és memòria: perfecte per a /tmp, mai per a les dades d’una base de dades.\n\n\nError Comú — PostgreSQL 18 canvia el camí\nFins a la versió 17, les dades són a /var/lib/postgresql/data. Des de la 18, la imatge oficial espera el volum a /var/lib/postgresql, i les dades van a /var/lib/postgresql/18/docker. Fixeu la versió de la imatge i seguiu-ne la documentació.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#inicialitzar-la-base-de-dades",
+    "href": "modules/unit-05/theory/03-virt.html#inicialitzar-la-base-de-dades",
+    "title": "Contenidors (III)",
+    "section": "Inicialitzar la base de dades",
+    "text": "Inicialitzar la base de dades\ninit/\n├── 01-esquema.sql\n└── 02-dades.sql\n\nLa imatge postgres executa els fitxers de /docker-entrypoint-initdb.d, per ordre alfabètic.\nNomés els .sql, .sql.gz i .sh (i similars). Un esquema.psql o un esquema.txt s’ignora.\nNomés la primera vegada, quan el directori de dades és buit. Si el volum ja existeix, no s’executa res.\n\n\nError Comú — He canviat l'script i no passa res\nEl volum ja té dades d’una arrencada anterior, i la inicialització no es repeteix. Per tornar a començar: docker compose down -v && docker compose up -d.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#depends_on-no-espera-que-el-servei-estigui-llest",
+    "href": "modules/unit-05/theory/03-virt.html#depends_on-no-espera-que-el-servei-estigui-llest",
+    "title": "Contenidors (III)",
+    "section": "depends_on no espera que el servei estigui llest",
+    "text": "depends_on no espera que el servei estigui llest\n\n\napi:\n  depends_on:\n    - db\n\nNomés garanteix que db s’engega abans.\nPostgreSQL pot trigar uns segons a acceptar connexions, i l’API falla amb connection refused.\n\n\napi:\n  depends_on:\n    db:\n      condition: service_healthy\ndb:\n  restart: unless-stopped  # si el procés acaba\n  healthcheck:\n    test: [\"CMD\", \"pg_isready\", \"-U\", \"app\", \n    \"-d\", \"notes\"]\n    interval: 5s       # cada quant es prova\n    timeout: 3s        # màxim per prova\n    retries: 10        # 10 fallades → unhealthy\n    start_period: 10s  # marge inicial: no compta\n\n\nAmb condition: service_healthy, Compose espera que el healthcheck de db passi.\nrestart: unless-stopped torna a engegar el contenidor si el procés acaba (també després de reiniciar el servidor). Un contenidor unhealthy no es reinicia sol.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#escriure-bé-un-healthcheck",
+    "href": "modules/unit-05/theory/03-virt.html#escriure-bé-un-healthcheck",
+    "title": "Contenidors (III)",
+    "section": "Escriure bé un healthcheck",
+    "text": "Escriure bé un healthcheck\n\n\n\n\n\n\n\n\nForma\nS’executa\nExemple\n\n\n\n\n[\"CMD\", \"prog\", \"arg\"]\nEl programa directament\n[\"CMD\", \"pg_isready\", \"-U\", \"app\"]\n\n\n[\"CMD-SHELL\", \"ordre\"]\nAmb /bin/sh -c\n[\"CMD-SHELL\", \"pg_isready -U $${POSTGRES_USER}\"]\n\n\n\"ordre\" (text)\nCom CMD-SHELL\n\"pg_isready -U app\"\n\n\n\n\nConcepte — CMD o CMD-SHELL\nCMD executa el programa directament, sense shell: $VAR, |, && o || no funcionen. CMD-SHELL passa l’ordre a /bin/sh -c, així que sí que funcionen, però la imatge ha de tenir una shell.\n\n\nError Comú — Barrejar les formes\n[\"CMD\", \"pg_isready -U app\"] busca un programa que es diu literalment pg_isready -U app, amb espais. No el troba, i el servei queda unhealthy per sempre. Amb CMD, un element per argument.\n\n\nL’eina ha d’existir dins de la imatge: una imatge slim o scratch no té curl.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#un-fitxer-base-i-fitxers-que-shi-afegeixen",
+    "href": "modules/unit-05/theory/03-virt.html#un-fitxer-base-i-fitxers-que-shi-afegeixen",
+    "title": "Contenidors (III)",
+    "section": "Un fitxer base i fitxers que s’hi afegeixen",
+    "text": "Un fitxer base i fitxers que s’hi afegeixen\n\n\n# compose.override.yaml (desenvolupament)\nservices:\n  api:\n    volumes:\n      - ./api:/app          # codi en viu\n    environment:\n      DEBUG: \"1\"\n  db:\n    ports:\n      - \"127.0.0.1:5432:5432\"\n\n# compose.prod.yaml (producció)\nservices:\n  api:\n    image: registre/notes-api@sha256:...\n    restart: unless-stopped\n  db:\n    restart: unless-stopped\n\n\ndocker compose up llegeix compose.yaml i compose.override.yaml automàticament.\nA producció: docker compose -f compose.yaml -f compose.prod.yaml up -d (aquí l’override no es llegeix).\ndocker compose -f ... config mostra el resultat de la combinació.\n\n\nExemple — Abans i després\n\n\ncompose.yaml\napi:\n  build: ./api\n\n+ compose.override.yaml\napi:\n  environment:\n    DEBUG: \"1\"\n\n= docker compose config\napi:\n  build: ./api\n  environment:\n    DEBUG: \"1\"",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#secrets",
+    "href": "modules/unit-05/theory/03-virt.html#secrets",
+    "title": "Contenidors (III)",
+    "section": "Secrets",
+    "text": "Secrets\nservices:\n  db:\n    image: postgres:17\n    environment:\n      POSTGRES_PASSWORD_FILE: /run/secrets/db_password\n    secrets:\n      - db_password\n\nsecrets:\n  db_password:\n    file: ./db_password.txt\n\nEl secret apareix com un fitxer a /run/secrets/db_password, no com una variable d’entorn.\nMoltes imatges oficials accepten la variant _FILE de les seves variables.\n\n\nError Comú — Els permisos del fitxer viatgen amb ell\nSense Swarm, un secret file: és un muntatge del fitxer del host, amb el seu propietari i els seus permisos. Si el fitxer és 0600 i el contenidor s’executa amb un altre UID (per exemple, 65532), el procés rep permission denied. Comproveu-ho amb docker compose exec &lt;servei&gt; ls -ln /run/secrets.\n\n\nLaboratori (Lab) — Proveu-ho\nDescarregueu el notebook: aquest exemple pas a pas, amb Jupyter.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#endurir-un-servei",
+    "href": "modules/unit-05/theory/03-virt.html#endurir-un-servei",
+    "title": "Contenidors (III)",
+    "section": "Endurir un servei",
+    "text": "Endurir un servei\nservices:\n  api:\n    image: registre/notes-api@sha256:...       # imatge fixada pel digest: sempre la mateixa\n    user: \"10001:10001\"                        # no s'executa com a root\n    read_only: true                            # sistema de fitxers de només lectura\n    tmpfs:\n      - /tmp                                   # ...excepte /tmp, a memòria\n    cap_drop: [ALL]                            # sense cap capability\n    security_opt: [\"no-new-privileges:true\"]   # no pot guanyar privilegis (setuid, sudo)\n    restart: unless-stopped                    # es torna a engegar si el procés acaba\n    deploy:\n      resources:\n        limits: { cpus: \"0.5\", memory: 256M }  # màxim mig CPU i 256 MB (cgroups)\n\nTot el que hem vist a les sessions I i II, ara declarat: usuari, capabilities, cgroups, digest.\nread_only: true fa el sistema de fitxers de només lectura: cal un tmpfs per als directoris on l’aplicació ha d’escriure.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#escalar-un-servei",
+    "href": "modules/unit-05/theory/03-virt.html#escalar-un-servei",
+    "title": "Contenidors (III)",
+    "section": "Escalar un servei",
+    "text": "Escalar un servei\ndocker compose up -d --scale api=3\n\nCompose crea notes-api-1, -2 i -3, i el nom api resol a totes les IP.\nports: [\"8000:8000\"] ho impedeix: tres contenidors no poden fer servir el mateix port del host (port is already allocated).\ncontainer_name: també: un nom fix no es pot repetir.\n\n\n\n\n\n\n\n\n\nProblema\nSolució\n\n\n\n\nUn sol contenidor api no dona l’abast, i si cau s’atura tot el servei\n--scale api=3: tres rèpliques darrere del mateix nom api\n\n\nports: [\"8000:8000\"]: un port del host només el pot fer servir un contenidor\nNo publicar ports a api: un proxy (nginx, Traefik) publica el port i reparteix cap a api. O un rang: \"8000-8002:8000\"\n\n\ncontainer_name: fix\nTreure’l i deixar que Compose posi els noms\n\n\n\n\n\n\n\n\n\nLaboratori (Lab) — Proveu-ho\nDescarregueu el notebook: un proxy i tres rèpliques, i un botó Login per veure qui respon.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#compose-o-kubernetes",
+    "href": "modules/unit-05/theory/03-virt.html#compose-o-kubernetes",
+    "title": "Contenidors (III)",
+    "section": "Compose o Kubernetes?",
+    "text": "Compose o Kubernetes?\n\n\n\n\n\n\n\n\n\nDocker Compose\nKubernetes\n\n\n\n\nObjectiu\nDesenvolupament, una sola màquina\nProducció en clúster\n\n\nMàquines\nUna\nMoltes (nodes)\n\n\nSi cau un contenidor\nrestart: el torna a engegar\nEs reprograma, si cal en un altre node\n\n\nActualitzacions\nAtura i torna a crear\nProgressives (rolling updates), amb marxa enrere\n\n\nSecrets\nFitxers muntats\nObjectes de l’API, xifrables\n\n\nXarxa\nXarxes de Docker en un host\nXarxa de pods entre nodes (CNI)\n\n\n\n\nCompose és molt útil en producció en una sola màquina. Quan calen diverses màquines, cal un orquestrador.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#exercici-diagnostica-aquest-compose.yaml",
+    "href": "modules/unit-05/theory/03-virt.html#exercici-diagnostica-aquest-compose.yaml",
+    "title": "Contenidors (III)",
+    "section": "Exercici: diagnostica aquest compose.yaml",
+    "text": "Exercici: diagnostica aquest compose.yaml\n\nExercici — Troba els problemes (n'hi ha almenys sis)\nservices:\n  api:\n    build: ./api\n    ports: [\"8000:80\"]                 # l'API escolta al 8000\n    environment:\n      DATABASE_URL: postgres://app:${DB_PASSWORD}@localhost:5432/notes\n    depends_on: [db]\n  db:\n    image: postgres:latest\n    environment:\n      POSTGRES_PASS: ${DB_PASSWORD}\n    volumes:\n      - /tmp/pg:/var/lib/postgres\n      - ./init:/docker-entrypoint-initdb",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#exercici-diagnostica-aquest-compose.yaml-1",
+    "href": "modules/unit-05/theory/03-virt.html#exercici-diagnostica-aquest-compose.yaml-1",
+    "title": "Contenidors (III)",
+    "section": "Exercici: diagnostica aquest compose.yaml",
+    "text": "Exercici: diagnostica aquest compose.yaml\n\nSolució — Solució\n\nports: [\"8000:80\"]: el contenidor escolta al 8000, no al 80. Ha de ser \"8000:8000\".\nlocalhost a DATABASE_URL: dins de l’API és l’API mateixa. Ha de ser db.\ndepends_on sense healthcheck: l’API pot arrencar abans que PostgreSQL accepti connexions.\npostgres:latest: versió no fixada (i la 18 canvia el camí de les dades). Millor postgres:17.\nPOSTGRES_PASS no existeix: la imatge espera POSTGRES_PASSWORD, i sense contrasenya no arrenca.\n/var/lib/postgres no és el directori de dades: les dades no van al muntatge.\n/tmp/pg al host: un directori temporal per a dades persistents. Millor un volum amb nom.\n/docker-entrypoint-initdb sense .d: els scripts no s’executen mai.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/03-virt.html#resum",
+    "href": "modules/unit-05/theory/03-virt.html#resum",
+    "title": "Contenidors (III)",
+    "section": "Resum",
+    "text": "Resum\n\nResum\n\ncompose.yaml declara serveis, xarxes i volums; up, down, logs, exec i config en gestionen el cicle de vida.\nEls serveis es troben pel nom. localhost és el mateix contenidor. ports només és per entrar des de fora.\n.env omple el fitxer, no els contenidors. Els noms de les variables i els camins de dades els decideix la imatge.\nEls scripts d’inicialització només s’executen amb el volum buit.\ndepends_on + healthcheck per esperar que un servei estigui llest. Amb CMD, un element per argument.\nProducció: fitxers combinats, digest, secrets amb els permisos correctes, read_only + tmpfs, límits.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (III)"
+    ]
+  },
+  {
     "objectID": "modules/unit-05/theory/01-virt.html#objectius-de-la-sessió",
     "href": "modules/unit-05/theory/01-virt.html#objectius-de-la-sessió",
     "title": "Contenidors (I)",
@@ -4348,6 +4628,412 @@
       "Unitat 5: Virtualització i Contenidors",
       "Pralabs",
       "Imatges i Dockerfile"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#objectius-de-la-sessió",
+    "href": "modules/unit-05/theory/04-virt.html#objectius-de-la-sessió",
+    "title": "Contenidors (IV)",
+    "section": "Objectius de la sessió",
+    "text": "Objectius de la sessió\n\nObjectius d'Aprenentatge — En acabar la sessió, has de ser capaç de\n\nConfigurar el daemon de Docker (daemon.json) i administrar-lo, també a distància, sense obrir-ne el socket.\nSaber on guarda Docker les imatges, els contenidors, els volums i els logs, i controlar-ne l’espai.\nMonitorar i diagnosticar contenidors, fins i tot els que no tenen cap eina a dins.\nExplicar la xarxa per dins: ponts, veth, NAT i la relació amb el tallafoc.\nFer còpies de seguretat de volums i bases de dades, i actualitzar serveis amb marxa enrere.\nEndurir el host i la cadena de subministrament: BuildKit, registres, escaneig, rootless.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#qui-és-qui-al-host",
+    "href": "modules/unit-05/theory/04-virt.html#qui-és-qui-al-host",
+    "title": "Contenidors (IV)",
+    "section": "Qui és qui al host",
+    "text": "Qui és qui al host\nsystemctl status docker containerd   # dos serveis de systemd\ndocker version                       # versió del client i del servidor (API)\ndocker info                          # emmagatzematge, cgroups, runtime, xarxa, avisos\njournalctl -u docker -f              # logs del daemon\n\n\n\n\n\n\n\n\nPeça\nQuè fa\nOn\n\n\n\n\ndocker\nClient: parla amb l’API pel socket\n/usr/bin/docker\n\n\ndockerd\nAPI, xarxes, volums, logs, construcció\ndocker.service\n\n\ncontainerd\nImatges (des de la v29) i cicle de vida dels contenidors\ncontainerd.service\n\n\ncontainerd-shim + runc\nCrea i vigila cada contenidor\nun shim per contenidor\n\n\n\n\nEl client i el servidor poden tenir versions diferents: es negocien la versió de l’API.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#administrar-a-distància-sense-obrir-la-porta",
+    "href": "modules/unit-05/theory/04-virt.html#administrar-a-distància-sense-obrir-la-porta",
+    "title": "Contenidors (IV)",
+    "section": "Administrar a distància (sense obrir la porta)",
+    "text": "Administrar a distància (sense obrir la porta)\n\ndocker és només un client: un context diu a quin daemon parla.\nEl daemon escolta a /var/run/docker.sock. Es pot fer escoltar per TCP, però el port 2375 no té cap autenticació: és donar root a qui hi arribi.\nLa manera senzilla i segura: SSH (amb clau, i l’usuari remot al grup docker).\n\n\n\n\n\n\n\ndocker context create prod --docker \"host=ssh://ec2-user@10.0.1.20\"   # el desa, no hi connecta\ndocker context ls             # default, desktop-linux, prod... (* = l'actiu)\ndocker context use prod       # d'ara endavant, tot va al servidor\ndocker ps                     # els contenidors de 10.0.1.20\ndocker compose up -d          # també desplega allà, des del portàtil\ndocker context use default    # torna al daemon local\n\n\nError Comú — Muntar el socket dins d'un contenidor\n-v /var/run/docker.sock:/var/run/docker.sock (Portainer, Traefik, Watchtower…) dona al contenidor control total del host. Si aquell contenidor es compromet, el host també. Feu-ho només amb programari de confiança, i si pot ser, amb un intermediari que només permeti les crides necessàries.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#daemon.json",
+    "href": "modules/unit-05/theory/04-virt.html#daemon.json",
+    "title": "Contenidors (IV)",
+    "section": "daemon.json",
+    "text": "daemon.json\n\n\n{\n  \"data-root\": \"/srv/docker\",\n  \"log-driver\": \"local\",\n  \"log-opts\": { \"max-size\": \"20m\", \"max-file\": \"5\" },\n  \"default-address-pools\": [\n    { \"base\": \"10.200.0.0/16\", \"size\": 24 }\n  ],\n  \"live-restore\": true,\n  \"no-new-privileges\": true,\n  \"registry-mirrors\": [\"https://mirror.intern.exemple\"],\n  \"metrics-addr\": \"127.0.0.1:9323\"\n}\n\n \non guarda imatges i contenidors\nlogs binaris i comprimits\nrotació: 5 fitxers de 20 MB\nIP de les xarxes noves:\nuna /24 d'aquest rang cada una\n \ncontenidors vius si es reinicia\ncap procés guanya privilegis\nDocker Hub via un mirall intern\nmètriques, només des del host\n \n\n  Mirall de registre: una còpia (cache) de Docker Hub a la xarxa interna.\n  El daemon hi demana primer les imatges: si ja les té, les serveix al moment;\n  si no, les baixa de Docker Hub i se les guarda per a la propera vegada.\n  Va més ràpid i evita els límits de descàrregues per IP.\n  Només afecta les imatges de Docker Hub.\n\n\n\nFitxer: /etc/docker/daemon.json. Abans d’aplicar-lo: dockerd --validate --config-file /etc/docker/daemon.json.\nAlgunes opcions es recarreguen amb systemctl reload docker; la majoria necessiten restart.\nlive-restore: els contenidors continuen funcionant mentre el daemon es reinicia o s’actualitza.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#on-viu-tot",
+    "href": "modules/unit-05/theory/04-virt.html#on-viu-tot",
+    "title": "Contenidors (IV)",
+    "section": "On viu tot",
+    "text": "On viu tot\n\n\nEmmagatzematge clàssic (overlay2)\n/var/lib/docker/\n├── overlay2/     capes i capes d'escriptura\n├── image/        metadades de les imatges\n├── containers/   config i logs de cada contenidor\n├── volumes/      volums amb nom\n└── buildkit/     memòria cau de construcció\n\ncontainerd image store (per defecte a les instal·lacions noves des de la v29)\n/var/lib/containerd/  imatges i capes (snapshots)\n/var/lib/docker/      contenidors, volums, logs\n\n\ndocker info -f '{{.Driver}} {{.DriverStatus}}' diu quin feu servir.\n\n\nError Comú — data-root no ho mou tot\nAmb el containerd image store, data-root només mou /var/lib/docker. Les imatges continuen a /var/lib/containerd, que es configura a /etc/containerd/config.toml (root = ...). Si moveu Docker a un altre disc per tenir espai, cal moure totes dues coses.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#moure-docker-a-un-altre-disc",
+    "href": "modules/unit-05/theory/04-virt.html#moure-docker-a-un-altre-disc",
+    "title": "Contenidors (IV)",
+    "section": "Moure Docker a un altre disc",
+    "text": "Moure Docker a un altre disc\nsudo systemctl stop docker docker.socket containerd\nsudo rsync -aHAX /var/lib/docker/ /srv/docker/\nsudo rsync -aHAX /var/lib/containerd/ /srv/containerd/     # si feu servir containerd image store\n# daemon.json:              \"data-root\": \"/srv/docker\"\n# /etc/containerd/config.toml:  root = \"/srv/containerd\"\nsudo systemctl start containerd docker\ndocker info | grep -i 'root dir'\n\nAtureu també docker.socket: si no, la primera ordre docker torna a engegar el daemon.\nrsync -aHAX conserva propietaris, permisos, enllaços durs i atributs estesos. Un cp normal pot trencar les capes.\nEl disc nou ha de ser un sistema de fitxers compatible amb OverlayFS (ext4, xfs amb ftype=1).",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#lespai-en-disc",
+    "href": "modules/unit-05/theory/04-virt.html#lespai-en-disc",
+    "title": "Contenidors (IV)",
+    "section": "L’espai en disc",
+    "text": "L’espai en disc\ndocker system df          # resum: imatges, contenidors, volums, memòria cau\ndocker system df -v       # detall per element\n\n\n\n\n\n\n\nOrdre\nEsborra\n\n\n\n\ndocker container prune\nContenidors aturats\n\n\ndocker image prune\nImatges sense etiqueta (dangling)\n\n\ndocker image prune -a --filter until=168h\nImatges sense cap contenidor, de fa més d’una setmana\n\n\ndocker volume prune\nVolums anònims que no fa servir cap contenidor (-a: també els que tenen nom)\n\n\ndocker builder prune\nMemòria cau de BuildKit\n\n\ndocker system prune\nTot l’anterior menys els volums (--volumes per incloure’ls)\n\n\n\n\nEls volums anònims apareixen sols: per cada VOLUME d’un Dockerfile que no munteu, Docker en crea un a cada docker run.\n\n\nLaboratori (Lab) — Proveu-ho\nDescarregueu el notebook: fem brossa a propòsit i la netegem pas a pas, mirant docker system df.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#els-logs-dels-contenidors",
+    "href": "modules/unit-05/theory/04-virt.html#els-logs-dels-contenidors",
+    "title": "Contenidors (IV)",
+    "section": "Els logs dels contenidors",
+    "text": "Els logs dels contenidors\nTot el que el procés escriu a stdout i stderr ho recull el controlador de logs del daemon.\n\n\n\n\n\n\n\n\n\nControlador\nOn va\ndocker logs\nRotació\n\n\n\n\njson-file (per defecte)\n/var/lib/docker/containers/&lt;id&gt;/&lt;id&gt;-json.log\nSí\nCap, si no la configureu\n\n\nlocal\nFormat binari comprimit\nSí\n20 MB × 5 fitxers per defecte\n\n\njournald\nDiari de systemd\nSí\nLa del diari\n\n\nsyslog, fluentd, awslogs, gelf…\nUn servidor central\nAmb memòria cau local\nLa del destí\n\n\n\n\nError Comú — El disc ple de logs\nAmb json-file sense max-size, un contenidor que escriu molt omple el disc, i quan el disc és ple, cau tot. Configureu la rotació al daemon.json. Compte: els canvis només afecten els contenidors nous; els existents s’han de tornar a crear.\n\n\nTambé per servei: logging: { driver: local, options: { max-size: 10m } } al compose.yaml.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#monitorar",
+    "href": "modules/unit-05/theory/04-virt.html#monitorar",
+    "title": "Contenidors (IV)",
+    "section": "Monitorar",
+    "text": "Monitorar\ndocker stats                                     # CPU, memòria, xarxa, disc i PIDs en directe (els cgroups)\ndocker events --filter type=container            # què passa: create, start, die, oom, health_status...\ndocker inspect -f '{{.State.Status}} {{.State.Health.Status}} {{.RestartCount}}' api\ndocker inspect -f '{{json .HostConfig.Memory}}' api\ndocker top api                                   # processos vistos des del host\n\ndocker events és la manera d’adonar-se dels contenidors que moren i es reinicien en bucle (die → start → die).\nPer a mètriques històriques: metrics-addr exposa les del daemon en format Prometheus; cAdvisor o node-exporter, les dels contenidors.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#diagnosticar-el-codi-de-sortida",
+    "href": "modules/unit-05/theory/04-virt.html#diagnosticar-el-codi-de-sortida",
+    "title": "Contenidors (IV)",
+    "section": "Diagnosticar: el codi de sortida",
+    "text": "Diagnosticar: el codi de sortida\n\n\n\n\n\n\n\n\nCodi\nVol dir\nPrimer que cal mirar\n\n\n\n\n0\nEl procés ha acabat bé\nSi havia de quedar-se en marxa: el CMD acaba de seguida\n\n\n1, 2…\nError de l’aplicació\ndocker logs\n\n\n125\ndocker run mateix ha fallat\nEl missatge d’error de l’ordre\n\n\n126\nL’ordre no es pot executar\nPermisos (chmod +x), exec format error\n\n\n127\nL’ordre no existeix\nEl camí del CMD/ENTRYPOINT, el PATH\n\n\n137\nSIGKILL (128 + 9)\nOOMKilled, docker kill, o 10 s després d’un docker stop\n\n\n139\nSIGSEGV (128 + 11)\nL’aplicació ha fallat (p. ex., biblioteca incompatible)\n\n\n143\nSIGTERM (128 + 15)\nUna aturada normal\n\n\n\ndocker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}} {{.State.Error}}' api\n\n# tres casos diferents:\n137 true                         ← sense memòria: el kernel l'ha matat (OOM). Pugeu el límit\n137 false                        ← l'han matat: docker kill, o un docker stop que ha esperat 10 s\n127 false failed to create task for container: ... exec: \"app\": executable file not found in $PATH",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#depurar-un-contenidor-sense-eines",
+    "href": "modules/unit-05/theory/04-virt.html#depurar-un-contenidor-sense-eines",
+    "title": "Contenidors (IV)",
+    "section": "Depurar un contenidor sense eines",
+    "text": "Depurar un contenidor sense eines\n\nUn contenidor scratch o distroless no té sh, ni ps, ni curl:\n\n\n$ docker exec -it api sh\nOCI runtime exec failed: ... exec: \"sh\": executable file not found in $PATH\n\n\nPerò és un procés del host:\n\n\n$ PID=$(docker inspect -f '{{.State.Pid}}' api); echo $PID\n4321\n$ sudo nsenter -t $PID -n ss -tlnp       # les eines del host, dins de la xarxa del contenidor\nLISTEN 0  4096  0.0.0.0:8000  0.0.0.0:*  users:((\"app\",pid=4321,fd=3))\n$ sudo ls /proc/$PID/root/app            # el seu sistema de fitxers\napp  config.yaml\n$ docker cp api:/app/config.yaml .       # copiar-ne un fitxer\nSuccessfully copied 2.05kB to /home/ec2-user/.\n\n\n# un contenidor amb eines que comparteix xarxa i processos amb el que depurem\n$ docker run --rm -it --network container:api --pid container:api nicolaka/netshoot\nnetshoot # ps                            # PID 1 és l'aplicació de l'api\nPID   USER     TIME  COMMAND\n    1 65532     0:02 /app/app\n   12 root      0:00 zsh\nnetshoot # curl -s localhost:8000/health  # localhost és l'api: compartim la xarxa\n{\"estat\":\"ok\"}",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#ponts-i-parells-veth",
+    "href": "modules/unit-05/theory/04-virt.html#ponts-i-parells-veth",
+    "title": "Contenidors (IV)",
+    "section": "Ponts i parells veth",
+    "text": "Ponts i parells veth\nip -br link | grep -E 'docker0|br-|veth'\ndocker network inspect bridge -f '{{json .IPAM.Config}}'\n\nCada xarxa de tipus bridge és un pont de Linux al host (docker0 la per defecte, br-&lt;id&gt; les altres).\nCada contenidor hi està connectat amb un parell veth: un extrem dins del seu espai de noms (eth0), l’altre al pont.\n\n\n\n\n\n\n\n\n\nControlador\nPer a què\n\n\n\n\nbridge\nEl de sempre: xarxa privada al host, amb NAT cap a fora\n\n\nhost\nSense espai de noms de xarxa: el contenidor fa servir la del host\n\n\nnone\nNomés lo\n\n\nmacvlan / ipvlan\nEl contenidor té una IP de la xarxa física, com una màquina més",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#nat-i-el-tallafoc",
+    "href": "modules/unit-05/theory/04-virt.html#nat-i-el-tallafoc",
+    "title": "Contenidors (IV)",
+    "section": "NAT i el tallafoc",
+    "text": "NAT i el tallafoc\n\nSortida: els contenidors surten a internet amb la IP del host (MASQUERADE).\nEntrada: -p 8080:80 crea una regla DNAT que redirigeix el port del host a la IP del contenidor.\n\n\nsudo iptables -t nat -L DOCKER -n     # les regles DNAT dels ports publicats\nsudo iptables -L DOCKER-USER -n       # la cadena on van les VOSTRES regles\n\n\nError Comú — -p passa per davant del tallafoc del host\nEl trànsit cap a un port publicat es redirigeix abans d’arribar a les regles d’entrada habituals. Una regla d’ufw o firewalld que bloqueja el 8080 no l’atura. Per filtrar-lo: regles a la cadena DOCKER-USER, o publicar només a 127.0.0.1. (A EC2, el security group sí que filtra: és fora de la màquina.)\n\n\nDocker 29 té suport experimental per crear les regles directament amb nftables.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#rangs-dadreces",
+    "href": "modules/unit-05/theory/04-virt.html#rangs-dadreces",
+    "title": "Contenidors (IV)",
+    "section": "Rangs d’adreces",
+    "text": "Rangs d’adreces\n\nPer defecte, Docker fa servir 172.17.0.0/16 per a docker0 i reparteix xarxes noves de 172.17–31.x i 192.168.x.\nSi aquests rangs coincideixen amb la VPC, una VPN o una xarxa de l’empresa, el host perd la ruta cap a aquelles màquines.\n\n\n{\n  \"bip\": \"10.199.0.1/24\",\n  \"default-address-pools\": [ { \"base\": \"10.200.0.0/16\", \"size\": 24 } ]\n}\n\n\nPer xarxa concreta: networks: { dades: { ipam: { config: [ { subnet: 10.201.0.0/24 } ] } } }.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#còpia-dun-volum",
+    "href": "modules/unit-05/theory/04-virt.html#còpia-dun-volum",
+    "title": "Contenidors (IV)",
+    "section": "Còpia d’un volum",
+    "text": "Còpia d’un volum\n# còpia\ndocker run --rm -v dades:/origen:ro -v \"$PWD\":/copia debian:trixie-slim \\\n  tar czf /copia/dades-$(date +%F).tar.gz -C /origen .\n\n# restauració (en un volum nou)\ndocker volume create dades-restaurat\ndocker run --rm -v dades-restaurat:/desti -v \"$PWD\":/copia debian:trixie-slim \\\n  tar xzf /copia/dades-2026-12-03.tar.gz -C /desti\n\nUn contenidor auxiliar munta el volum i el directori del host, i fa la còpia amb tar.\nNo cal saber on és el volum al disc, ni tocar /var/lib/docker.\n\n\nConcepte — Com funciona la còpia\nDocker crea un contenidor temporal (--rm: s’esborra en acabar) que veu dues carpetes: /origen, que és el volum dades (només lectura), i /copia, que és la carpeta on sou al host. A dins, tar empaqueta /origen i deixa el .tar.gz a /copia: el fitxer apareix al vostre host. La restauració és el mateix, al revés.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#còpia-duna-base-de-dades",
+    "href": "modules/unit-05/theory/04-virt.html#còpia-duna-base-de-dades",
+    "title": "Contenidors (IV)",
+    "section": "Còpia d’una base de dades",
+    "text": "Còpia d’una base de dades\ndocker compose exec -T db pg_dump -U app -Fc notes &gt; notes-$(date +%F).dump\ndocker compose exec -T db pg_restore -U app -d notes --clean &lt; notes-2026-12-03.dump\n\nCopiar els fitxers d’una base de dades en marxa pot donar una còpia inconsistent: la base de dades escriu mentre tar llegeix.\nFeu servir l’eina de la base de dades (pg_dump, mysqldump…), o atureu el servei abans de copiar el volum.\nUna còpia que no s’ha restaurat mai no és una còpia: proveu-la.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#buildkit-més-enllà-del-dockerfile-bàsic",
+    "href": "modules/unit-05/theory/04-virt.html#buildkit-més-enllà-del-dockerfile-bàsic",
+    "title": "Contenidors (IV)",
+    "section": "BuildKit: més enllà del Dockerfile bàsic",
+    "text": "BuildKit: més enllà del Dockerfile bàsic\n# syntax=docker/dockerfile:1\nFROM python:3.13-slim AS base\nWORKDIR /app\nCOPY requirements.txt .\nRUN --mount=type=cache,target=/root/.cache/pip \\\n    pip install -r requirements.txt                 # memòria cau de pip entre construccions\nRUN --mount=type=secret,id=pip_token \\\n    PIP_INDEX_URL=\"https://$(cat /run/secrets/pip_token)@pypi.intern/simple\" \\\n    pip install paquet-privat                       # el secret no queda a cap capa\nCOPY . .\nHEALTHCHECK CMD python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\"\nLABEL org.opencontainers.image.source=\"https://github.com/udl/notes\"\ndocker build --secret id=pip_token,src=token.txt --target base -t notes .\n\nARG no és per a secrets: el valor queda a docker history.\n\n\nConcepte — La idea: deixar coses a un RUN sense que entrin a la imatge\nCada línia del Dockerfile crea una capa, i el que queda en una capa hi queda per sempre. Amb --mount, BuildKit deixa una cosa a un RUN només mentre s’executa: la memòria cau de pip, que es guarda a la màquina que construeix (la propera vegada no ho torna a baixar tot), o un secret, que arriba amb --secret, apareix a /run/secrets/ i desapareix en acabar el RUN. Cap de les dues coses no acaba a la imatge.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#builders-memòria-cau-compartida-i-diverses-arquitectures",
+    "href": "modules/unit-05/theory/04-virt.html#builders-memòria-cau-compartida-i-diverses-arquitectures",
+    "title": "Contenidors (IV)",
+    "section": "Builders, memòria cau compartida i diverses arquitectures",
+    "text": "Builders, memòria cau compartida i diverses arquitectures\ndocker buildx create --name ci --use                  # un builder en un contenidor\ndocker buildx build --platform linux/amd64,linux/arm64 \\\n  --cache-from type=registry,ref=registre/notes:cache \\\n  --cache-to   type=registry,ref=registre/notes:cache,mode=max \\\n  --sbom=true --provenance=mode=max \\\n  -t registre/notes:1.4.0 --push .\ndocker buildx du && docker buildx prune               # espai de la memòria cau\n\nLa memòria cau es pot guardar al registre: una màquina d’integració contínua nova no comença de zero.\n--sbom i --provenance adjunten a la imatge la llista de paquets i com s’ha construït (attestations).",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#registres-privats-miralls-i-màquines-sense-internet",
+    "href": "modules/unit-05/theory/04-virt.html#registres-privats-miralls-i-màquines-sense-internet",
+    "title": "Contenidors (IV)",
+    "section": "Registres: privats, miralls i màquines sense internet",
+    "text": "Registres: privats, miralls i màquines sense internet\n\nRegistre privat (registry:3): sempre amb TLS i autenticació (htpasswd). Sense TLS, cada client l’ha de declarar a insecure-registries.\nMirall (pull-through cache): un registre amb REGISTRY_PROXY_REMOTEURL=https://registry-1.docker.io i \"registry-mirrors\" al daemon.json. Estalvia trànsit i els límits de descàrrega de Docker Hub.\nCredencials: docker login les guarda a ~/.docker/config.json. A AWS, millor l’ajudant amazon-ecr-credential-helper.\n\n\n# Una màquina sense accés a internet (com la de l'examen)\ndocker save -o imatges.tar postgres:17 notes-api:1.4.0     # a una màquina amb internet\ndocker load -i imatges.tar                                 # a la màquina aïllada",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#la-cadena-de-subministrament",
+    "href": "modules/unit-05/theory/04-virt.html#la-cadena-de-subministrament",
+    "title": "Contenidors (IV)",
+    "section": "La cadena de subministrament",
+    "text": "La cadena de subministrament\ntrivy image python:3.13-slim               # vulnerabilitats conegudes dels paquets de la imatge\ndocker scout cves notes-api:1.4.0          # el mateix, amb l'eina de Docker\ndocker buildx imagetools inspect registre/notes:1.4.0 --format '{{json .SBOM}}'\ncosign sign registre/notes@sha256:...      # signar la imatge\n\nEscanejar: les imatges envelleixen. Una imatge que avui no té cap vulnerabilitat coneguda en tindrà d’aquí a un mes.\nSBOM: la llista de tot el que conté la imatge. Quan surt una vulnerabilitat nova, sabeu de seguida quines imatges l’afecten.\nSignar i desplegar per digest: sabeu qui l’ha construïda i que no ha canviat.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#endurir-el-daemon",
+    "href": "modules/unit-05/theory/04-virt.html#endurir-el-daemon",
+    "title": "Contenidors (IV)",
+    "section": "Endurir el daemon",
+    "text": "Endurir el daemon\n\n\n\n\n\n\n\nOpció (daemon.json)\nEfecte\n\n\n\n\n\"no-new-privileges\": true\nCap procés d’un contenidor no pot guanyar privilegis (setuid, sudo)\n\n\n\"userns-remap\": \"default\"\nEspai de noms d’usuari per a tots els contenidors: root dins ja no és root fora\n\n\n\"icc\": false\nEls contenidors de la xarxa per defecte no es poden parlar entre ells\n\n\n\"seccomp-profile\"\nUn perfil de seccomp propi, més estricte que el per defecte\n\n\n\"live-restore\": true\nActualitzar Docker sense aturar els contenidors\n\n\n\n\nuserns-remap no és compatible amb el containerd image store ni amb --privileged, i complica els bind mounts.\nDocker Bench for Security comprova la configuració contra la guia CIS.\n\n\nConcepte — Què fa seccomp\nUn programa demana coses al kernel amb crides al sistema (syscalls): obrir un fitxer, crear un procés, muntar un disc… seccomp és un filtre del kernel que decideix quines crides pot fer un procés. Docker ja n’aplica un per defecte a tots els contenidors, que en bloqueja unes 40 de perilloses (mount, reboot, carregar mòduls del kernel…): si el contenidor en fa una, rep Operation not permitted, encara que sigui root. Amb \"seccomp-profile\" hi poseu un fitxer JSON vostre per a tots els contenidors; per a un de sol, --security-opt seccomp=perfil.json.\ndocker run --rm alpine grep Seccomp /proc/self/status   # Seccomp: 2 → el filtre és actiu",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#docker-rootless",
+    "href": "modules/unit-05/theory/04-virt.html#docker-rootless",
+    "title": "Contenidors (IV)",
+    "section": "Docker rootless",
+    "text": "Docker rootless\ndockerd-rootless-setuptool.sh install        # paquet docker-ce-rootless-extras\nsystemctl --user enable --now docker\nexport DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock\ndocker info | grep -i rootless\n\nTot el daemon s’executa com el vostre usuari, dins d’un espai de noms d’usuari: un atac que surti del contenidor no és root.\nLes mateixes limitacions de la primera sessió: ports &lt; 1024, xarxa en espai d’usuari més lenta, i cal que systemd delegui els cgroups a l’usuari perquè funcionin els límits.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#canviar-contenidors-en-marxa",
+    "href": "modules/unit-05/theory/04-virt.html#canviar-contenidors-en-marxa",
+    "title": "Contenidors (IV)",
+    "section": "Canviar contenidors en marxa",
+    "text": "Canviar contenidors en marxa\ndocker update --memory 512m --memory-swap 512m --cpus 1 api   # canvia els cgroups en calent\ndocker update --restart unless-stopped api\ndocker pause api && docker unpause api                        # congela els processos (cgroup freezer)\ndocker kill -s HUP web                                        # un senyal concret (p. ex., recarregar nginx)\ndocker stop -t 30 api                                         # més temps per acabar netament\ndocker rename api api-vell\n\nEl temps d’espera de docker stop també es pot fixar al servei (stop_grace_period a Compose) o per defecte al daemon (default-stop-timeout, des de la v29).",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#actualitzar-i-tornar-enrere",
+    "href": "modules/unit-05/theory/04-virt.html#actualitzar-i-tornar-enrere",
+    "title": "Contenidors (IV)",
+    "section": "Actualitzar i tornar enrere",
+    "text": "Actualitzar i tornar enrere\ndocker compose pull                  # baixa les imatges noves\ndocker compose up -d --wait          # torna a crear NOMÉS els serveis que han canviat\n                                     # i espera que estiguin sans\n# si alguna cosa va malament: torneu a posar el digest anterior\n# al compose.yaml i torneu a executar:\ndocker compose up -d --wait\n\n\n\n\n\n\n\n\n\nConserva\nPer a què\n\n\n\n\ndocker save / load\nLa imatge: capes, CMD, ENV, historial\nMoure imatges sense registre\n\n\ndocker export / import\nNomés el sistema de fitxers d’un contenidor, aplanat\nRarament útil\n\n\ndocker commit\nEl contenidor com a imatge nova\nEvitar: no és reproduïble",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#compose-per-a-administradors",
+    "href": "modules/unit-05/theory/04-virt.html#compose-per-a-administradors",
+    "title": "Contenidors (IV)",
+    "section": "Compose per a administradors",
+    "text": "Compose per a administradors\nx-comu: &comu                       # camps d'extensió + àncores de YAML: no repetir\n  restart: unless-stopped\n  logging: { driver: local, options: { max-size: 10m } }\n  security_opt: [\"no-new-privileges:true\"]\n\ninclude:\n  - monitoratge/compose.yaml        # combinar projectes\n\nservices:\n  api:\n    &lt;&lt;: *comu\n    image: registre/notes-api@sha256:...\n  adminer:\n    &lt;&lt;: *comu\n    image: adminer\n    profiles: [debug]               # només amb: docker compose --profile debug up\n\nPerquè l’aplicació torni després d’un reinici del servidor: systemctl enable docker i una política restart. No cal cap servei de systemd per al projecte.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#què-més-hi-ha-a-lecosistema",
+    "href": "modules/unit-05/theory/04-virt.html#què-més-hi-ha-a-lecosistema",
+    "title": "Contenidors (IV)",
+    "section": "Què més hi ha a l’ecosistema",
+    "text": "Què més hi ha a l’ecosistema\n\n\n\n\n\n\n\nPeça\nQuè és\n\n\n\n\nDocker Engine (Moby)\nEl que hem fet servir: dockerd + containerd + runc, codi obert\n\n\nDocker Desktop\nEngine dins d’una VM per a Mac i Windows, amb interfície gràfica. De pagament per a empreses grans\n\n\ndocker init\nGenera un Dockerfile, un compose.yaml i un .dockerignore per a un projecte\n\n\ndocker scout\nEscaneig de vulnerabilitats i recomanacions d’imatge base\n\n\ndocker debug\nShell de depuració per a imatges sense eines (subscripció de pagament)\n\n\ndocker plugin\nControladors de volums i xarxa de tercers\n\n\ndocker context\nGestionar diversos daemons des d’un client\n\n\nSwarm, Kubernetes\nOrquestradors de clúster (no formen part d’aquesta sessió)",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#exercici-diagnostica",
+    "href": "modules/unit-05/theory/04-virt.html#exercici-diagnostica",
+    "title": "Contenidors (IV)",
+    "section": "Exercici: diagnostica",
+    "text": "Exercici: diagnostica\n\nExercici — Què ho explica i com ho resoldríeu?\n\nEl disc del servidor s’omple cada setmana, però docker system df diu que les imatges i els volums no han crescut.\nDesprés de crear un projecte de Compose nou, ja no podeu accedir per SSH a una màquina de 172.20.5.10, d’una VPC connectada.\nufw només permet SSH, però un company accedeix a la vostra base de dades des de casa.\nHeu mogut data-root a un disc nou de 100 GB, i el disc del sistema continua omplint-se en fer docker pull.\nUn servei amb restart: always sembla en marxa a docker ps, però no respon mai.\nUna imatge scratch no respon al port 8080 i no hi podeu entrar amb docker exec ... sh.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#exercici-diagnostica-1",
+    "href": "modules/unit-05/theory/04-virt.html#exercici-diagnostica-1",
+    "title": "Contenidors (IV)",
+    "section": "Exercici: diagnostica",
+    "text": "Exercici: diagnostica\n\nSolució — Solució\n\nLogs amb json-file sense rotació: du -sh /var/lib/docker/containers/*/*-json.log. Rotació al daemon.json i tornar a crear els contenidors.\nRang d’adreces de la xarxa nova dins de 172.20.0.0/16: el host envia els paquets al pont. default-address-pools amb un rang lliure.\n-p 5432:5432 passa per davant d’ufw. Publicar a 127.0.0.1, no publicar-lo, o filtrar a DOCKER-USER.\ncontainerd image store: les imatges són a /var/lib/containerd, que data-root no mou. Moure també el root de containerd.\nBucle de reinicis: docker events (die/start), RestartCount i el codi de sortida a docker inspect, i els logs.\nDepurar des de fora: nsenter -t &lt;PID&gt; -n ss -tlnp per veure en quin port escolta, o un contenidor auxiliar amb --network container:....",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
+    ]
+  },
+  {
+    "objectID": "modules/unit-05/theory/04-virt.html#resum",
+    "href": "modules/unit-05/theory/04-virt.html#resum",
+    "title": "Contenidors (IV)",
+    "section": "Resum",
+    "text": "Resum\n\nResum\n\ndaemon.json configura dades, logs, xarxa, seguretat i registres. Valideu-lo abans de reiniciar; live-restore evita aturar els contenidors.\nLes dades són a /var/lib/docker i, amb el containerd image store, les imatges a /var/lib/containerd. system df i prune per controlar l’espai.\nLogs: configureu la rotació. Codis de sortida, events, stats i nsenter per diagnosticar.\nXarxa: ponts, veth i NAT. -p passa per davant del tallafoc. Trieu els rangs d’adreces.\nCòpies amb un contenidor auxiliar o amb l’eina de la base de dades, i proveu-ne la restauració.\nBuildKit (memòria cau, secrets), registres amb TLS i miralls, escaneig, SBOM i signatura. no-new-privileges, userns-remap o rootless.",
+    "crumbs": [
+      "Inici",
+      "Temari",
+      "Unitat 5: Virtualització i Contenidors",
+      "Teoria",
+      "Contenidors (IV)"
     ]
   },
   {
