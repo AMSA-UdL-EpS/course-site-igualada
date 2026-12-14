@@ -1,0 +1,653 @@
+---
+title: "Contenidors (IV)"
+subtitle: "Administrar Docker"
+author: "Jordi Mateo Fornés"
+
+format:
+  revealjs:
+    theme: [simple, ../../../_extensions/udl-course/styles/revealjs.scss, ../../../styles/slides.scss]
+    filters: [ ../../../_extensions/udl-course/components.lua]
+    transition: fade
+    slide-number: true
+    incremental: true
+    chalkboard: false
+    slide-level: 2
+    width: 1600
+    height: 900
+    margin: 0.08
+    center: false
+    footer: 'Administració i Manteniment de Sistemes i Aplicacions (AMSA) &nbsp; <a href="/index.html" class="home-link" aria-label="Inici"><svg class="home-icon" viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 52 C27 43 39 31 60 12 C78 30 93 42 108 51" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 48 C25 64 25 76 24 87 C35 84 45 85 53 87 M95 48 C95 64 95 76 97 87 C87 84 77 85 68 87" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 87V70 C51 64 55 60 60 60 C65 60 69 64 69 70V87Z" fill="currentColor"/><path d="M82 29V17 C82 14 84 13 87 13H94 C96 13 97 15 96 17 C94 20 93 24 94 32Z" fill="currentColor"/></svg></a>'
+editor: visual
+---
+
+## Objectius de la sessió
+
+::: {.objectius title="En acabar la sessió, has de ser capaç de"}
+-   Configurar el *daemon* de Docker (`daemon.json`) i administrar-lo, també a distància, sense obrir-ne el socket.
+-   Saber **on** guarda Docker les imatges, els contenidors, els volums i els *logs*, i controlar-ne l'espai.
+-   Monitorar i **diagnosticar** contenidors, fins i tot els que no tenen cap eina a dins.
+-   Explicar la xarxa per dins: **ponts, `veth`, NAT** i la relació amb el tallafoc.
+-   Fer **còpies de seguretat** de volums i bases de dades, i actualitzar serveis amb marxa enrere.
+-   Endurir el host i la cadena de subministrament: BuildKit, registres, escaneig, *rootless*.
+:::
+
+# El *daemon*
+
+## Qui és qui al host
+
+``` bash
+systemctl status docker containerd   # dos serveis de systemd
+docker version                       # versió del client i del servidor (API)
+docker info                          # emmagatzematge, cgroups, runtime, xarxa, avisos
+journalctl -u docker -f              # logs del daemon
+```
+
+::: nonincremental
+| Peça | Què fa | On |
+|:-----------------------|:-----------------------|:-----------------------|
+| `docker` | Client: parla amb l'API pel socket | `/usr/bin/docker` |
+| `dockerd` | API, xarxes, volums, *logs*, construcció | `docker.service` |
+| `containerd` | Imatges (des de la v29) i cicle de vida dels contenidors | `containerd.service` |
+| `containerd-shim` + `runc` | Crea i vigila cada contenidor | un *shim* per contenidor |
+:::
+
+-   El client i el servidor poden tenir versions diferents: es negocien la versió de l'API.
+
+## Administrar a distància (sense obrir la porta)
+
+-   `docker` és només un **client**: un **context** diu a quin *daemon* parla.
+-   El *daemon* escolta a `/var/run/docker.sock`. Es pot fer escoltar per TCP, però el port **2375 no té cap autenticació**: és donar root a qui hi arribi.
+-   La manera senzilla i segura: **SSH** (amb clau, i l'usuari remot al grup `docker`).
+
+::: fragment
+![](figures/04/context-ssh.svg){fig-align="center" width="62%" fig-alt="Al portàtil, el client docker es connecta per SSH al port 22 del servidor 10.0.1.20, on el daemon dockerd gestiona els contenidors."}
+
+``` bash
+docker context create prod --docker "host=ssh://ec2-user@10.0.1.20"   # el desa, no hi connecta
+docker context ls             # default, desktop-linux, prod... (* = l'actiu)
+docker context use prod       # d'ara endavant, tot va al servidor
+docker ps                     # els contenidors de 10.0.1.20
+docker compose up -d          # també desplega allà, des del portàtil
+docker context use default    # torna al daemon local
+```
+:::
+
+::: {.errorcomu .fragment title="Muntar el socket dins d'un contenidor"}
+`-v /var/run/docker.sock:/var/run/docker.sock` (Portainer, Traefik, Watchtower...) dona al contenidor **control total del host**. Si aquell contenidor es compromet, el host també. Feu-ho només amb programari de confiança, i si pot ser, amb un intermediari que només permeti les crides necessàries.
+:::
+
+## `daemon.json`
+
+::: columns
+::: {.column width="60%"}
+``` json
+{
+  "data-root": "/srv/docker",
+  "log-driver": "local",
+  "log-opts": { "max-size": "20m", "max-file": "5" },
+  "default-address-pools": [
+    { "base": "10.200.0.0/16", "size": 24 }
+  ],
+  "live-restore": true,
+  "no-new-privileges": true,
+  "registry-mirrors": ["https://mirror.intern.exemple"],
+  "metrics-addr": "127.0.0.1:9323"
+}
+```
+:::
+::: {.column width="40%"}
+``` text
+ 
+on guarda imatges i contenidors
+logs binaris i comprimits
+rotació: 5 fitxers de 20 MB
+IP de les xarxes noves:
+una /24 d'aquest rang cada una
+ 
+contenidors vius si es reinicia
+cap procés guanya privilegis
+Docker Hub via un mirall intern
+mètriques, només des del host
+ 
+```
+
+```{=html}
+<div class="ajuda-pop" id="ajuda-mirall" role="tooltip">
+  <b>Mirall de registre</b>: una còpia (<i>cache</i>) de Docker Hub a la xarxa interna.
+  El <i>daemon</i> hi demana primer les imatges: si ja les té, les serveix al moment;
+  si no, les baixa de Docker Hub i se les guarda per a la propera vegada.
+  Va més ràpid i evita els límits de descàrregues per IP.
+  Només afecta les imatges de Docker Hub.
+</div>
+```
+:::
+:::
+
+-   Fitxer: `/etc/docker/daemon.json`. Abans d'aplicar-lo: `dockerd --validate --config-file /etc/docker/daemon.json`.
+-   Algunes opcions es recarreguen amb `systemctl reload docker`; la majoria necessiten `restart`.
+-   `live-restore`: els contenidors **continuen funcionant** mentre el *daemon* es reinicia o s'actualitza.
+
+```{=html}
+<style>
+  .reveal .column:has(#ajuda-mirall) { position: relative; }
+  .reveal .ajuda-q {
+    /* mida d'una línia de codi: si fos més alt, desalinearia els dos blocs */
+    display: inline-block; margin-left: .6em; width: 1.25em; height: 1.25em; padding: 0;
+    border: 0; border-radius: 50%; background: #9C1C4E; color: #fff; cursor: help;
+    font: 700 .8em/1.25em Inter, Helvetica, Arial, sans-serif; text-align: center; vertical-align: top;
+  }
+  .reveal .ajuda-q:hover, .reveal .ajuda-q:focus-visible { background: #6e1438; outline: none; }
+  .reveal .ajuda-pop {
+    display: none; position: absolute; left: -12%; right: 0; z-index: 20;
+    background: #fff; border: 1px solid #e2c6d1; border-left: 4px solid #9C1C4E; border-radius: 8px;
+    padding: .55em .8em; box-shadow: 0 6px 18px rgba(0,0,0,.15);
+    font-size: .64em; line-height: 1.45; color: #383838; text-align: left;
+  }
+  .reveal .ajuda-pop.visible { display: block; }
+</style>
+<script>
+  // Afegeix un "?" a la línia de registry-mirrors que mostra #ajuda-mirall
+  document.addEventListener("DOMContentLoaded", () => {
+    const pop = document.getElementById("ajuda-mirall");
+    if (!pop) return;
+    const col = pop.closest(".column");
+    const linia = col.querySelectorAll("pre code > span")[9];   // línia 10: registry-mirrors
+    if (!linia) return;
+    const q = document.createElement("button");
+    q.className = "ajuda-q"; q.textContent = "?";
+    q.setAttribute("aria-label", "Què és un mirall de registre?");
+    q.setAttribute("aria-describedby", "ajuda-mirall");
+    linia.appendChild(q);
+    const escala = () => (window.Reveal && Reveal.getScale ? Reveal.getScale() : 1);
+    const mostra = () => {
+      const dalt = (linia.getBoundingClientRect().bottom - col.getBoundingClientRect().top) / escala();
+      pop.style.top = (dalt + 6) + "px";
+      pop.classList.add("visible");
+    };
+    const amaga = () => pop.classList.remove("visible");
+    q.addEventListener("mouseenter", mostra);
+    q.addEventListener("mouseleave", amaga);
+    q.addEventListener("focus", mostra);
+    q.addEventListener("blur", amaga);
+    q.addEventListener("click", (e) => { e.stopPropagation(); pop.classList.contains("visible") ? amaga() : mostra(); });
+  });
+</script>
+```
+
+# Emmagatzematge
+
+## On viu tot
+
+::::: columns
+::: {.column width="50%"}
+**Emmagatzematge clàssic** (`overlay2`)
+
+``` text
+/var/lib/docker/
+├── overlay2/     capes i capes d'escriptura
+├── image/        metadades de les imatges
+├── containers/   config i logs de cada contenidor
+├── volumes/      volums amb nom
+└── buildkit/     memòria cau de construcció
+```
+:::
+
+::: {.column width="50%"}
+**containerd image store** (per defecte a les instal·lacions noves des de la **v29**)
+
+``` text
+/var/lib/containerd/  imatges i capes (snapshots)
+/var/lib/docker/      contenidors, volums, logs
+```
+:::
+:::::
+
+-   `docker info -f '{{.Driver}} {{.DriverStatus}}'` diu quin feu servir.
+
+::: {.errorcomu .fragment title="data-root no ho mou tot"}
+Amb el *containerd image store*, `data-root` només mou `/var/lib/docker`. Les **imatges** continuen a `/var/lib/containerd`, que es configura a `/etc/containerd/config.toml` (`root = ...`). Si moveu Docker a un altre disc per tenir espai, cal moure totes dues coses.
+:::
+
+## Moure Docker a un altre disc
+
+``` bash
+sudo systemctl stop docker docker.socket containerd
+sudo rsync -aHAX /var/lib/docker/ /srv/docker/
+sudo rsync -aHAX /var/lib/containerd/ /srv/containerd/     # si feu servir containerd image store
+# daemon.json:              "data-root": "/srv/docker"
+# /etc/containerd/config.toml:  root = "/srv/containerd"
+sudo systemctl start containerd docker
+docker info | grep -i 'root dir'
+```
+
+-   Atureu **també** `docker.socket`: si no, la primera ordre `docker` torna a engegar el *daemon*.
+-   `rsync -aHAX` conserva propietaris, permisos, enllaços durs i atributs estesos. Un `cp` normal pot trencar les capes.
+-   El disc nou ha de ser un sistema de fitxers compatible amb OverlayFS (ext4, xfs amb `ftype=1`).
+
+## L'espai en disc
+
+``` bash
+docker system df          # resum: imatges, contenidors, volums, memòria cau
+docker system df -v       # detall per element
+```
+
+::: nonincremental
+| Ordre | Esborra |
+|:-----------------------------------|:-----------------------------------|
+| `docker container prune` | Contenidors aturats |
+| `docker image prune` | Imatges sense etiqueta (*dangling*) |
+| `docker image prune -a --filter until=168h` | Imatges sense cap contenidor, de fa més d'una setmana |
+| `docker volume prune` | Volums **anònims** que no fa servir cap contenidor (`-a`: també els que tenen nom) |
+| `docker builder prune` | Memòria cau de BuildKit |
+| `docker system prune` | Tot l'anterior menys els volums (`--volumes` per incloure'ls) |
+:::
+
+-   Els volums anònims apareixen sols: per cada `VOLUME` d'un Dockerfile que no munteu, Docker en crea un a cada `docker run`.
+
+::: {.laboratori .fragment title="Proveu-ho"}
+[Descarregueu el *notebook*](./src/04/diapo-10.zip){download="diapo-10.zip"}: fem brossa a propòsit i la netegem pas a pas, mirant `docker system df`.
+:::
+
+# *Logs* i monitoratge
+
+## Els *logs* dels contenidors
+
+Tot el que el procés escriu a `stdout` i `stderr` ho recull el **controlador de *logs*** del *daemon*.
+
+::: nonincremental
+| Controlador | On va | `docker logs` | Rotació |
+|:-----------------|:-----------------|:----------------:|:-----------------|
+| `json-file` (per defecte) | `/var/lib/docker/containers/<id>/<id>-json.log` | Sí | **Cap**, si no la configureu |
+| `local` | Format binari comprimit | Sí | 20 MB × 5 fitxers per defecte |
+| `journald` | Diari de `systemd` | Sí | La del diari |
+| `syslog`, `fluentd`, `awslogs`, `gelf`... | Un servidor central | Amb memòria cau local | La del destí |
+:::
+
+::: {.errorcomu .fragment title="El disc ple de logs"}
+Amb `json-file` sense `max-size`, un contenidor que escriu molt omple el disc, i quan el disc és ple, cau tot. Configureu la rotació al `daemon.json`. Compte: els canvis només afecten els contenidors **nous**; els existents s'han de tornar a crear.
+:::
+
+-   També per servei: `logging: { driver: local, options: { max-size: 10m } }` al `compose.yaml`.
+
+## Monitorar
+
+``` bash
+docker stats                                     # CPU, memòria, xarxa, disc i PIDs en directe (els cgroups)
+docker events --filter type=container            # què passa: create, start, die, oom, health_status...
+docker inspect -f '{{.State.Status}} {{.State.Health.Status}} {{.RestartCount}}' api
+docker inspect -f '{{json .HostConfig.Memory}}' api
+docker top api                                   # processos vistos des del host
+```
+
+-   `docker events` és la manera d'adonar-se dels contenidors que **moren i es reinicien** en bucle (`die` → `start` → `die`).
+-   Per a mètriques històriques: `metrics-addr` exposa les del *daemon* en format Prometheus; cAdvisor o node-exporter, les dels contenidors.
+
+## Diagnosticar: el codi de sortida
+
+::: nonincremental
+| Codi | Vol dir | Primer que cal mirar |
+|:----------------------:|:-----------------------|:-----------------------|
+| 0 | El procés ha acabat bé | Si havia de quedar-se en marxa: el `CMD` acaba de seguida |
+| 1, 2... | Error de l'aplicació | `docker logs` |
+| 125 | `docker run` mateix ha fallat | El missatge d'error de l'ordre |
+| 126 | L'ordre no es pot executar | Permisos (`chmod +x`), `exec format error` |
+| 127 | L'ordre no existeix | El camí del `CMD`/`ENTRYPOINT`, el `PATH` |
+| 137 | `SIGKILL` (128 + 9) | `OOMKilled`, `docker kill`, o 10 s després d'un `docker stop` |
+| 139 | `SIGSEGV` (128 + 11) | L'aplicació ha fallat (p. ex., biblioteca incompatible) |
+| 143 | `SIGTERM` (128 + 15) | Una aturada normal |
+:::
+
+``` bash
+docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}} {{.State.Error}}' api
+```
+
+::: {.fragment}
+``` text
+# tres casos diferents:
+137 true                         ← sense memòria: el kernel l'ha matat (OOM). Pugeu el límit
+137 false                        ← l'han matat: docker kill, o un docker stop que ha esperat 10 s
+127 false failed to create task for container: ... exec: "app": executable file not found in $PATH
+```
+:::
+
+## Depurar un contenidor sense eines
+
+-   Un contenidor `scratch` o *distroless* no té `sh`, ni `ps`, ni `curl`:
+
+::: fragment
+``` text
+$ docker exec -it api sh
+OCI runtime exec failed: ... exec: "sh": executable file not found in $PATH
+```
+:::
+
+-   Però **és un procés del host**:
+
+::: fragment
+``` text
+$ PID=$(docker inspect -f '{{.State.Pid}}' api); echo $PID
+4321
+$ sudo nsenter -t $PID -n ss -tlnp       # les eines del host, dins de la xarxa del contenidor
+LISTEN 0  4096  0.0.0.0:8000  0.0.0.0:*  users:(("app",pid=4321,fd=3))
+$ sudo ls /proc/$PID/root/app            # el seu sistema de fitxers
+app  config.yaml
+$ docker cp api:/app/config.yaml .       # copiar-ne un fitxer
+Successfully copied 2.05kB to /home/ec2-user/.
+```
+:::
+
+::: fragment
+``` text
+# un contenidor amb eines que comparteix xarxa i processos amb el que depurem
+$ docker run --rm -it --network container:api --pid container:api nicolaka/netshoot
+netshoot # ps                            # PID 1 és l'aplicació de l'api
+PID   USER     TIME  COMMAND
+    1 65532     0:02 /app/app
+   12 root      0:00 zsh
+netshoot # curl -s localhost:8000/health  # localhost és l'api: compartim la xarxa
+{"estat":"ok"}
+```
+:::
+
+# La xarxa per dins
+
+## Ponts i parells `veth`
+
+``` bash
+ip -br link | grep -E 'docker0|br-|veth'
+docker network inspect bridge -f '{{json .IPAM.Config}}'
+```
+
+-   Cada xarxa de tipus `bridge` és un **pont** de Linux al host (`docker0` la per defecte, `br-<id>` les altres).
+-   Cada contenidor hi està connectat amb un **parell `veth`**: un extrem dins del seu espai de noms (`eth0`), l'altre al pont.
+
+::: {.nonincremental .fragment}
+| Controlador | Per a què |
+|:-----------------------------------|:-----------------------------------|
+| `bridge` | El de sempre: xarxa privada al host, amb NAT cap a fora |
+| `host` | Sense espai de noms de xarxa: el contenidor fa servir la del host |
+| `none` | Només `lo` |
+| `macvlan` / `ipvlan` | El contenidor té una IP de la xarxa física, com una màquina més |
+:::
+
+## NAT i el tallafoc
+
+-   **Sortida:** els contenidors surten a internet amb la IP del host (`MASQUERADE`).
+-   **Entrada:** `-p 8080:80` crea una regla `DNAT` que redirigeix el port del host a la IP del contenidor.
+
+::: fragment
+``` bash
+sudo iptables -t nat -L DOCKER -n     # les regles DNAT dels ports publicats
+sudo iptables -L DOCKER-USER -n       # la cadena on van les VOSTRES regles
+```
+:::
+
+::: {.errorcomu .fragment title="-p passa per davant del tallafoc del host"}
+El trànsit cap a un port publicat es redirigeix **abans** d'arribar a les regles d'entrada habituals. Una regla d'`ufw` o `firewalld` que bloqueja el 8080 **no** l'atura. Per filtrar-lo: regles a la cadena `DOCKER-USER`, o publicar només a `127.0.0.1`. (A EC2, el *security group* sí que filtra: és fora de la màquina.)
+:::
+
+-   Docker 29 té suport experimental per crear les regles directament amb `nftables`.
+
+## Rangs d'adreces
+
+-   Per defecte, Docker fa servir `172.17.0.0/16` per a `docker0` i reparteix xarxes noves de `172.17–31.x` i `192.168.x`.
+-   Si aquests rangs coincideixen amb la VPC, una VPN o una xarxa de l'empresa, el host **perd la ruta** cap a aquelles màquines.
+
+::: fragment
+``` json
+{
+  "bip": "10.199.0.1/24",
+  "default-address-pools": [ { "base": "10.200.0.0/16", "size": 24 } ]
+}
+```
+:::
+
+-   Per xarxa concreta: `networks: { dades: { ipam: { config: [ { subnet: 10.201.0.0/24 } ] } } }`.
+
+# Volums i còpies de seguretat
+
+## Còpia d'un volum
+
+``` bash
+# còpia
+docker run --rm -v dades:/origen:ro -v "$PWD":/copia debian:trixie-slim \
+  tar czf /copia/dades-$(date +%F).tar.gz -C /origen .
+
+# restauració (en un volum nou)
+docker volume create dades-restaurat
+docker run --rm -v dades-restaurat:/desti -v "$PWD":/copia debian:trixie-slim \
+  tar xzf /copia/dades-2026-12-03.tar.gz -C /desti
+```
+
+-   Un contenidor auxiliar munta el volum i el directori del host, i fa la còpia amb `tar`.
+-   No cal saber on és el volum al disc, ni tocar `/var/lib/docker`.
+
+::: {.concepte .fragment title="Com funciona la còpia"}
+Docker crea un contenidor **temporal** (`--rm`: s'esborra en acabar) que veu dues carpetes: `/origen`, que és el volum `dades` (només lectura), i `/copia`, que és **la carpeta on sou al host**. A dins, `tar` empaqueta `/origen` i deixa el `.tar.gz` a `/copia`: el fitxer apareix al vostre host. La restauració és el mateix, al revés.
+:::
+
+## Còpia d'una base de dades
+
+``` bash
+docker compose exec -T db pg_dump -U app -Fc notes > notes-$(date +%F).dump
+docker compose exec -T db pg_restore -U app -d notes --clean < notes-2026-12-03.dump
+```
+
+-   Copiar els fitxers d'una base de dades **en marxa** pot donar una còpia inconsistent: la base de dades escriu mentre `tar` llegeix.
+-   Feu servir l'eina de la base de dades (`pg_dump`, `mysqldump`...), o atureu el servei abans de copiar el volum.
+-   Una còpia que no s'ha restaurat mai no és una còpia: **proveu-la**.
+
+# Construir i distribuir
+
+## BuildKit: més enllà del Dockerfile bàsic
+
+``` dockerfile
+# syntax=docker/dockerfile:1
+FROM python:3.13-slim AS base
+WORKDIR /app
+COPY requirements.txt .
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r requirements.txt                 # memòria cau de pip entre construccions
+RUN --mount=type=secret,id=pip_token \
+    PIP_INDEX_URL="https://$(cat /run/secrets/pip_token)@pypi.intern/simple" \
+    pip install paquet-privat                       # el secret no queda a cap capa
+COPY . .
+HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+LABEL org.opencontainers.image.source="https://github.com/udl/notes"
+```
+
+``` bash
+docker build --secret id=pip_token,src=token.txt --target base -t notes .
+```
+
+-   `ARG` **no** és per a secrets: el valor queda a `docker history`.
+
+::: {.concepte .fragment title="La idea: deixar coses a un RUN sense que entrin a la imatge"}
+Cada línia del Dockerfile crea una **capa**, i el que queda en una capa **hi queda per sempre**. Amb `--mount`, BuildKit deixa una cosa a un `RUN` **només mentre s'executa**: la **memòria cau** de `pip`, que es guarda a la màquina que construeix (la propera vegada no ho torna a baixar tot), o un **secret**, que arriba amb `--secret`, apareix a `/run/secrets/` i desapareix en acabar el `RUN`. Cap de les dues coses no acaba a la imatge.
+:::
+
+## Builders, memòria cau compartida i diverses arquitectures
+
+``` bash
+docker buildx create --name ci --use                  # un builder en un contenidor
+docker buildx build --platform linux/amd64,linux/arm64 \
+  --cache-from type=registry,ref=registre/notes:cache \
+  --cache-to   type=registry,ref=registre/notes:cache,mode=max \
+  --sbom=true --provenance=mode=max \
+  -t registre/notes:1.4.0 --push .
+docker buildx du && docker buildx prune               # espai de la memòria cau
+```
+
+-   La memòria cau es pot guardar **al registre**: una màquina d'integració contínua nova no comença de zero.
+-   `--sbom` i `--provenance` adjunten a la imatge la llista de paquets i com s'ha construït (*attestations*).
+
+## Registres: privats, miralls i màquines sense internet
+
+-   **Registre privat** (`registry:3`): sempre amb **TLS** i autenticació (`htpasswd`). Sense TLS, cada client l'ha de declarar a `insecure-registries`.
+-   **Mirall** (*pull-through cache*): un registre amb `REGISTRY_PROXY_REMOTEURL=https://registry-1.docker.io` i `"registry-mirrors"` al `daemon.json`. Estalvia trànsit i els **límits de descàrrega** de Docker Hub.
+-   **Credencials**: `docker login` les guarda a `~/.docker/config.json`. A AWS, millor l'ajudant `amazon-ecr-credential-helper`.
+
+::: fragment
+``` bash
+# Una màquina sense accés a internet (com la de l'examen)
+docker save -o imatges.tar postgres:17 notes-api:1.4.0     # a una màquina amb internet
+docker load -i imatges.tar                                 # a la màquina aïllada
+```
+:::
+
+## La cadena de subministrament
+
+``` bash
+trivy image python:3.13-slim               # vulnerabilitats conegudes dels paquets de la imatge
+docker scout cves notes-api:1.4.0          # el mateix, amb l'eina de Docker
+docker buildx imagetools inspect registre/notes:1.4.0 --format '{{json .SBOM}}'
+cosign sign registre/notes@sha256:...      # signar la imatge
+```
+
+-   **Escanejar**: les imatges envelleixen. Una imatge que avui no té cap vulnerabilitat coneguda en tindrà d'aquí a un mes.
+-   **SBOM**: la llista de tot el que conté la imatge. Quan surt una vulnerabilitat nova, sabeu de seguida quines imatges l'afecten.
+-   **Signar** i desplegar per ***digest***: sabeu qui l'ha construïda i que no ha canviat.
+
+# Seguretat del host
+
+## Endurir el *daemon*
+
+::: nonincremental
+| Opció (`daemon.json`) | Efecte |
+|:-----------------------------------|:-----------------------------------|
+| `"no-new-privileges": true` | Cap procés d'un contenidor no pot guanyar privilegis (`setuid`, `sudo`) |
+| `"userns-remap": "default"` | Espai de noms d'usuari per a **tots** els contenidors: root dins ja no és root fora |
+| `"icc": false` | Els contenidors de la xarxa per defecte no es poden parlar entre ells |
+| `"seccomp-profile"` | Un perfil de seccomp propi, més estricte que el per defecte |
+| `"live-restore": true` | Actualitzar Docker sense aturar els contenidors |
+:::
+
+-   `userns-remap` **no** és compatible amb el *containerd image store* ni amb `--privileged`, i complica els *bind mounts*.
+-   **Docker Bench for Security** comprova la configuració contra la guia CIS.
+
+::: {.concepte .fragment title="Què fa seccomp"}
+Un programa demana coses al kernel amb **crides al sistema** (*syscalls*): obrir un fitxer, crear un procés, muntar un disc... **seccomp** és un filtre del kernel que decideix quines crides pot fer un procés. Docker ja n'aplica un **per defecte** a tots els contenidors, que en bloqueja unes 40 de perilloses (`mount`, `reboot`, carregar mòduls del kernel...): si el contenidor en fa una, rep `Operation not permitted`, **encara que sigui root**. Amb `"seccomp-profile"` hi poseu un fitxer JSON vostre per a tots els contenidors; per a un de sol, `--security-opt seccomp=perfil.json`.
+
+``` {.bash style="font-size: 1.2em;"}
+docker run --rm alpine grep Seccomp /proc/self/status   # Seccomp: 2 → el filtre és actiu
+```
+:::
+
+## Docker *rootless*
+
+``` bash
+dockerd-rootless-setuptool.sh install        # paquet docker-ce-rootless-extras
+systemctl --user enable --now docker
+export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
+docker info | grep -i rootless
+```
+
+-   **Tot** el *daemon* s'executa com el vostre usuari, dins d'un espai de noms d'usuari: un atac que surti del contenidor no és root.
+-   Les mateixes limitacions de la primera sessió: ports \< 1024, xarxa en espai d'usuari més lenta, i cal que `systemd` delegui els cgroups a l'usuari perquè funcionin els límits.
+
+# Operar el dia a dia
+
+## Canviar contenidors en marxa
+
+``` bash
+docker update --memory 512m --memory-swap 512m --cpus 1 api   # canvia els cgroups en calent
+docker update --restart unless-stopped api
+docker pause api && docker unpause api                        # congela els processos (cgroup freezer)
+docker kill -s HUP web                                        # un senyal concret (p. ex., recarregar nginx)
+docker stop -t 30 api                                         # més temps per acabar netament
+docker rename api api-vell
+```
+
+-   El temps d'espera de `docker stop` també es pot fixar al servei (`stop_grace_period` a Compose) o per defecte al *daemon* (`default-stop-timeout`, des de la v29).
+
+## Actualitzar i tornar enrere
+
+``` bash
+docker compose pull                  # baixa les imatges noves
+docker compose up -d --wait          # torna a crear NOMÉS els serveis que han canviat
+                                     # i espera que estiguin sans
+# si alguna cosa va malament: torneu a posar el digest anterior
+# al compose.yaml i torneu a executar:
+docker compose up -d --wait
+```
+
+::: nonincremental
+|   | Conserva | Per a què |
+|:-----------------------|:-----------------------|:-----------------------|
+| `docker save` / `load` | La imatge: capes, `CMD`, `ENV`, historial | Moure imatges sense registre |
+| `docker export` / `import` | Només el sistema de fitxers d'un **contenidor**, aplanat | Rarament útil |
+| `docker commit` | El contenidor com a imatge nova | **Evitar**: no és reproduïble |
+:::
+
+## Compose per a administradors
+
+``` yaml
+x-comu: &comu                       # camps d'extensió + àncores de YAML: no repetir
+  restart: unless-stopped
+  logging: { driver: local, options: { max-size: 10m } }
+  security_opt: ["no-new-privileges:true"]
+
+include:
+  - monitoratge/compose.yaml        # combinar projectes
+
+services:
+  api:
+    <<: *comu
+    image: registre/notes-api@sha256:...
+  adminer:
+    <<: *comu
+    image: adminer
+    profiles: [debug]               # només amb: docker compose --profile debug up
+```
+
+-   Perquè l'aplicació torni després d'un reinici del servidor: `systemctl enable docker` i una política `restart`. No cal cap servei de `systemd` per al projecte.
+
+## Què més hi ha a l'ecosistema
+
+::: nonincremental
+| Peça | Què és |
+|:-----------------------------------|:-----------------------------------|
+| Docker Engine (Moby) | El que hem fet servir: `dockerd` + `containerd` + `runc`, codi obert |
+| Docker Desktop | Engine dins d'una VM per a Mac i Windows, amb interfície gràfica. De pagament per a empreses grans |
+| `docker init` | Genera un Dockerfile, un `compose.yaml` i un `.dockerignore` per a un projecte |
+| `docker scout` | Escaneig de vulnerabilitats i recomanacions d'imatge base |
+| `docker debug` | Shell de depuració per a imatges sense eines (subscripció de pagament) |
+| `docker plugin` | Controladors de volums i xarxa de tercers |
+| `docker context` | Gestionar diversos *daemons* des d'un client |
+| Swarm, Kubernetes | Orquestradors de clúster (no formen part d'aquesta sessió) |
+:::
+
+## Exercici: diagnostica
+
+::: {.exercici title="Què ho explica i com ho resoldríeu?"}
+1.  El disc del servidor s'omple cada setmana, però `docker system df` diu que les imatges i els volums no han crescut.
+2.  Després de crear un projecte de Compose nou, ja no podeu accedir per SSH a una màquina de `172.20.5.10`, d'una VPC connectada.
+3.  `ufw` només permet SSH, però un company accedeix a la vostra base de dades des de casa.
+4.  Heu mogut `data-root` a un disc nou de 100 GB, i el disc del sistema continua omplint-se en fer `docker pull`.
+5.  Un servei amb `restart: always` sembla en marxa a `docker ps`, però no respon mai.
+6.  Una imatge `scratch` no respon al port 8080 i no hi podeu entrar amb `docker exec ... sh`.
+:::
+
+
+## Exercici: diagnostica
+
+::: {.solucio title="Solució"}
+1.  ***Logs*** amb `json-file` sense rotació: `du -sh /var/lib/docker/containers/*/*-json.log`. Rotació al `daemon.json` i tornar a crear els contenidors.
+2.  **Rang d'adreces** de la xarxa nova dins de `172.20.0.0/16`: el host envia els paquets al pont. `default-address-pools` amb un rang lliure.
+3.  **`-p 5432:5432`** passa per davant d'`ufw`. Publicar a `127.0.0.1`, no publicar-lo, o filtrar a `DOCKER-USER`.
+4.  **containerd image store**: les imatges són a `/var/lib/containerd`, que `data-root` no mou. Moure també el `root` de `containerd`.
+5.  **Bucle de reinicis**: `docker events` (`die`/`start`), `RestartCount` i el codi de sortida a `docker inspect`, i els *logs*.
+6.  **Depurar des de fora**: `nsenter -t <PID> -n ss -tlnp` per veure en quin port escolta, o un contenidor auxiliar amb `--network container:...`.
+
+::::
+
+## Resum
+
+::: resum
+-   `daemon.json` configura dades, *logs*, xarxa, seguretat i registres. Valideu-lo abans de reiniciar; `live-restore` evita aturar els contenidors.
+-   Les dades són a `/var/lib/docker` i, amb el *containerd image store*, les imatges a `/var/lib/containerd`. `system df` i `prune` per controlar l'espai.
+-   ***Logs***: configureu la rotació. Codis de sortida, `events`, `stats` i `nsenter` per diagnosticar.
+-   Xarxa: ponts, `veth` i NAT. **`-p` passa per davant del tallafoc.** Trieu els rangs d'adreces.
+-   Còpies amb un contenidor auxiliar o amb l'eina de la base de dades, i proveu-ne la restauració.
+-   BuildKit (memòria cau, secrets), registres amb TLS i miralls, escaneig, SBOM i signatura. `no-new-privileges`, `userns-remap` o *rootless*.
+:::
