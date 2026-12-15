@@ -1,0 +1,190 @@
+---
+title: "Simulacre del Competencial P2: Dockeritzant una API REST "
+subtitle: "Docker · Docker Compose"
+lang: ca
+---
+
+L'aplicació és una API REST en Python ([FastAPI](https://fastapi.tiangolo.com/) amb [uv](https://docs.astral.sh/uv/)) per gestionar usuaris:
+
+- `GET /` redirigeix a la documentació (`/docs`).
+- `POST /users` crea un usuari (`username`, `name`, `role` = `user` o `admin`, `password`).
+- `GET /users` llista els usuaris.
+- Per defecte desa les dades en un fitxer SQLite (`database.db`). Si la variable `PROD` val `true`, es connecta a PostgreSQL amb `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` i `DB_NAME`.
+
+**No modifiqueu el codi Python.** Només heu d'escriure o arreglar fitxers de Docker.
+
+## La màquina
+
+Descarregueu la màquina: [[sources](https://udlcat-my.sharepoint.com/:u:/g/personal/jordi_mateo_udl_cat/cQpff8SOx3vIR5zrWSF1Re3FEgUDsff9GXhy6FXyG6JZd7EGbg)]
+
+- Descomprimiu-la i arrenqueu-la amb `run.bat` (Windows) o `./run.sh` (Linux i macOS). Cal tenir QEMU instal·lat. `run.bat reset` (o `./run.sh reset`) la torna a l'estat inicial.
+- Usuari **`estudiant`**, contrasenya **`1234`** (pot fer servir `docker` i `sudo`).
+- El material és a `~/simulacre/users-api`.
+- La màquina **té xarxa**. El port 8000 de la màquina està redirigit al vostre ordinador: quan l'API funcioni, obriu `http://localhost:8000/docs` al vostre navegador.
+- L'empresa té un **registre d'imatges intern** a `localhost:5000`. La imatge base que heu de fer servir per construir l'API és aquesta:
+
+```
+localhost:5000/amsa/python-uv@sha256:8ecde8e2998147258a6084f38b078ed6da9706052bf0089b684c697cd574686e
+```
+
+## Part 1 · Dockerfile trencat (3 punts)
+
+Al directori hi ha un `Dockerfile` i un `.dockerignore` que no funcionen. Arregleu-los perquè:
+
+- `docker build -t users-api .` construeixi la imatge, amb les dependències instal·lades **en construir** (no en arrencar).
+- `docker run -p 8000:8000 users-api` arrenqui l'API amb la base de dades SQLite per defecte (sense cap variable d'entorn).
+- Des del vostre navegador, `http://localhost:8000/docs` funcioni i pugueu crear i llistar usuaris.
+
+Una sola etapa és suficient. Per a cada error que trobeu, apunteu **què fallava**, **com ho heu detectat** (l'ordre o el missatge) i **la línia corregida**. Hi ha sis errors.
+
+::: {.callout-tip collapse="true"}
+## Solució de la Part 1
+
+| # | Error | Com es detecta | Correcció |
+|---|---|---|---|
+| 1 | `FROM …/python-uv:3.14` fa servir l'**etiqueta**, no el digest | `uv sync` falla: *No interpreter found for Python 3.14 in managed installations or search path*. La imatge porta Python 3.13 i no en deixa baixar cap altre | `FROM localhost:5000/amsa/python-uv@sha256:8ecde8e2998147258a6084f38b078ed6da9706052bf0089b684c697cd574686e` |
+| 2 | `COPY . /src` amb `WORKDIR /app` | `uv sync`: *No `pyproject.toml` found in current directory or any parent directory* (el codi és a `/src`) | `COPY . .` |
+| 3 | El `.dockerignore` exclou `*.lock` | `uv sync`: *Unable to find lockfile at `uv.lock`, but `--locked` was provided* | treure la línia: el fitxer de bloqueig ha d'entrar a la imatge |
+| 4 | `USER nobody` abans d'instal·lar | `uv sync`: *Failed to initialize cache at `/nonexistent/.cache/uv`… Permission denied*. `nobody` no té directori personal ni pot escriure a `/app` | treure'l (o canviar d'usuari després d'instal·lar, amb el propietari correcte) |
+| 5 | `ENV PROD=true` | el contenidor s'atura en arrencar: *One or more required environment variables are not set…* | treure-la: aquesta part va amb SQLite |
+| 6 | `fastapi dev` | el contenidor funciona, però des de fora no respon: `fastapi dev` només escolta a `127.0.0.1` (i a més és per desenvolupar, amb recàrrega) | `fastapi run`, que escolta a `0.0.0.0` |
+
+Els quatre primers fallen tots al `RUN uv sync` i surten d'un en un: el primer que veureu és el del permís (4), després el del `pyproject.toml` (2), el del `uv.lock` (3) i el de Python (1). El 5 i el 6 només apareixen quan la imatge ja es construeix.
+
+```dockerfile
+FROM localhost:5000/amsa/python-uv@sha256:8ecde8e2998147258a6084f38b078ed6da9706052bf0089b684c697cd574686e
+ENV PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY . .
+RUN uv sync --locked
+EXPOSE 8000
+CMD ["uv", "run", "fastapi", "run"]
+```
+
+```
+.venv
+documentation/
+```
+
+**Per què el digest?** Una etiqueta (`3.14`, `latest`) és un nom que es pot tornar a assignar a una altra imatge. En aquest registre algú ha tornat a publicar `amsa/python-uv:3.14` per error amb Python 3.13. El digest (`@sha256:…`) identifica el contingut exacte: sempre és la mateixa imatge. Ho podeu comprovar:
+
+```bash
+docker run --rm localhost:5000/amsa/python-uv:3.14 python --version
+docker run --rm localhost:5000/amsa/python-uv@sha256:8ecde8e2998147258a6084f38b078ed6da9706052bf0089b684c697cd574686e python --version
+docker image inspect localhost:5000/amsa/python-uv:3.14 --format '{{.Id}} {{.Created}}'
+```
+:::
+
+## Part 2 · Imatge petita (4 punts)
+
+Reescriviu el `Dockerfile` perquè la imatge sigui **tan petita com pugueu**, sense deixar de funcionar com a la Part 1. Les dependències s'han d'instal·lar en construir.
+
+a) Escriviu el `Dockerfile` i el `.dockerignore`.
+
+b) Indiqueu l'ordre de build i la mida final (`docker images`).
+
+::: {.callout-tip collapse="true"}
+## Solució de la Part 2
+
+**Multietapa**: es construeix l'entorn virtual amb la imatge que té `uv` i només es copia a una imatge de Python neta. La imatge final no porta `uv` ni res de la construcció.
+
+```dockerfile
+FROM localhost:5000/amsa/python-uv@sha256:8ecde8e2998147258a6084f38b078ed6da9706052bf0089b684c697cd574686e AS build
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY main.py ./
+COPY db/ db/
+COPY routers/ routers/
+COPY schemas/ schemas/
+COPY services/ services/
+
+FROM python:3.14-slim
+WORKDIR /app
+COPY --from=build /app /app
+ENV PATH="/app/.venv/bin:$PATH"
+EXPOSE 8000
+CMD ["fastapi", "run", "main.py", "--port", "8000"]
+```
+
+```
+.venv
+.git
+.gitignore
+documentation/
+database.db
+Dockerfile
+.dockerignore
+*.md
+```
+
+```bash
+docker build -t users-api:1.0 .
+docker images users-api
+```
+
+Hi ha moltes maneres de fer-ho. L'any passat vam organitzar una petita competició per veure qui era capaç de reduir més aquesta imatge. Us animo a experimentar i a buscar alternatives més òptimes. Tot i això, de cara a l'examen, qualsevol reducció serà suficient.
+:::
+
+## Part 3 · Docker Compose amb PostgreSQL (3 punts)
+
+Escriviu un `docker-compose.yml` amb dos serveis: l'API (la imatge de la Part 2) i PostgreSQL 18. Ha de complir:
+
+1. L'API fa servir PostgreSQL (`PROD` i totes les variables `DB_*`). Feu servir `estudiant` / `1234` com a usuari i contrasenya de la base de dades, i `users` com a nom de la base de dades.
+2. Les dades es mantenen després de `docker compose down` i `docker compose up`.
+3. La base de dades no publica cap port a la màquina; l'API publica el 8000.
+4. L'API no arrenca fins que la base de dades està preparada.
+5. El fitxer és determinista: cap imatge amb `latest` ni sense versió.
+
+a) Escriviu el `docker-compose.yml`.
+
+b) Com demostreu que els usuaris són a PostgreSQL i no a SQLite?
+
+c) Quina diferència hi ha, per a les dades, entre `docker compose down` i `docker compose down -v`?
+
+::: {.callout-tip collapse="true"}
+## Solució de la Part 3
+
+```yaml
+services:
+  api:
+    build: .
+    image: users-api:1.0
+    ports: ["8000:8000"]
+    environment:
+      PROD: "true"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: users
+      DB_USER: estudiant
+      DB_PASSWORD: "1234"
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+  db:
+    image: postgres:18.1-alpine
+    environment:
+      POSTGRES_DB: users
+      POSTGRES_USER: estudiant
+      POSTGRES_PASSWORD: "1234"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U estudiant -d users"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  pgdata: {}
+```
+
+**b)** El log de l'API diu `Using production PostgreSQL database.` (`docker compose logs api`). La prova és consultar la taula a PostgreSQL:
+
+```bash
+docker compose exec db psql -U estudiant -d users -c 'SELECT id, username, role FROM "user";'
+```
+
+La taula es diu `user`, que és una paraula reservada de PostgreSQL. `SELECT * FROM user` (sense cometes) no mostra els vostres usuaris sinó l'usuari de la sessió.
+
+**c)** `docker compose down` esborra els contenidors i la xarxa, però **no** els volums amb nom: en tornar a fer `up`, les dades hi són. `docker compose down -v` també esborra els volums, i es perden les dades.
+:::
