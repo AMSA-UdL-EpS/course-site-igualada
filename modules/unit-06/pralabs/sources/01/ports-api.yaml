@@ -1,0 +1,130 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  AMSA · Unitat 6 · Pralab 1 — La mateixa API de ports (DynamoDB + Lambda +
+  API Gateway HTTP), ara com a codi. Pensada per a AWS Academy Learner Lab.
+
+Parameters:
+  LabRoleArn:
+    Type: String
+    Description: ARN del rol LabRole (arn:aws:iam::<compte>:role/LabRole)
+
+Resources:
+  PortsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    Properties:
+      TableName: !Sub "${AWS::StackName}-ports"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: port
+          AttributeType: N
+      KeySchema:
+        - AttributeName: port
+          KeyType: HASH
+
+  PortsFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-api"
+      Runtime: python3.14
+      Handler: index.handler
+      Role: !Ref LabRoleArn
+      MemorySize: 256
+      Timeout: 5
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref PortsTable
+      Code:
+        ZipFile: |
+          import json
+          import os
+          from decimal import Decimal
+
+          import boto3
+
+          TAULA = os.environ["TABLE_NAME"]
+          taula = boto3.resource("dynamodb").Table(TAULA)
+
+
+          def a_json(valor):
+              if isinstance(valor, Decimal):
+                  return int(valor) if valor % 1 == 0 else float(valor)
+              raise TypeError(f"No es pot convertir a JSON: {type(valor)}")
+
+
+          def resposta(status, cos):
+              return {
+                  "statusCode": status,
+                  "headers": {"content-type": "application/json; charset=utf-8"},
+                  "body": json.dumps(cos, default=a_json, ensure_ascii=False),
+              }
+
+
+          def handler(event, context):
+              if event.get("routeKey") == "GET /ports":
+                  items = taula.scan()["Items"]
+                  items.sort(key=lambda p: p["port"])
+                  return resposta(200, items)
+              if event.get("routeKey") == "GET /ports/{port}":
+                  text = event["pathParameters"]["port"]
+                  if not text.isdigit() or int(text) > 65535:
+                      return resposta(400, {"error": "El port ha de ser un enter entre 0 i 65535"})
+                  item = taula.get_item(Key={"port": int(text)}).get("Item")
+                  if item is None:
+                      return resposta(404, {"error": f"Port {text} no trobat"})
+                  return resposta(200, item)
+              return resposta(404, {"error": "Ruta desconeguda"})
+
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub "${AWS::StackName}-api"
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowMethods: [GET]
+
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt PortsFunction.Arn
+      PayloadFormatVersion: "2.0"
+
+  RouteList:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: GET /ports
+      Target: !Sub "integrations/${Integration}"
+
+  RouteOne:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: GET /ports/{port}
+      Target: !Sub "integrations/${Integration}"
+
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: $default
+      AutoDeploy: true
+
+  InvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref PortsFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*"
+
+Outputs:
+  ApiUrl:
+    Description: URL base de l'API
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  TableName:
+    Description: Nom de la taula (per carregar-hi les dades)
+    Value: !Ref PortsTable

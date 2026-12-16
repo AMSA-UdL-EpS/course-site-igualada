@@ -1,0 +1,361 @@
+{
+ "ports": [
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "20"
+     },
+     "servei": {
+      "S": "ftp-data"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "Transferència de dades de FTP (mode actiu)"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "21"
+     },
+     "servei": {
+      "S": "ftp"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "Control de FTP; usuari i contrasenya en clar"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "22"
+     },
+     "servei": {
+      "S": "ssh"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "Shell segura (SSH, SCP, SFTP)"
+     },
+     "xifrat": {
+      "BOOL": true
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "25"
+     },
+     "servei": {
+      "S": "smtp"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "Enviament de correu entre servidors"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "53"
+     },
+     "servei": {
+      "S": "dns"
+     },
+     "protocol": {
+      "S": "tcp/udp"
+     },
+     "descripcio": {
+      "S": "Resolució de noms"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "67"
+     },
+     "servei": {
+      "S": "dhcp"
+     },
+     "protocol": {
+      "S": "udp"
+     },
+     "descripcio": {
+      "S": "Servidor DHCP"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "80"
+     },
+     "servei": {
+      "S": "http"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "Web sense xifrar"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "123"
+     },
+     "servei": {
+      "S": "ntp"
+     },
+     "protocol": {
+      "S": "udp"
+     },
+     "descripcio": {
+      "S": "Sincronització horària"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "389"
+     },
+     "servei": {
+      "S": "ldap"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "Directori LDAP (unitat 4)"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "443"
+     },
+     "servei": {
+      "S": "https"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "Web xifrada amb TLS"
+     },
+     "xifrat": {
+      "BOOL": true
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "636"
+     },
+     "servei": {
+      "S": "ldaps"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "LDAP sobre TLS"
+     },
+     "xifrat": {
+      "BOOL": true
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "2375"
+     },
+     "servei": {
+      "S": "docker"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "API de Docker SENSE autenticació: mai exposat (unitat 5)"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "3306"
+     },
+     "servei": {
+      "S": "mysql"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "MySQL / MariaDB"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "3389"
+     },
+     "servei": {
+      "S": "rdp"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "Escriptori remot de Windows"
+     },
+     "xifrat": {
+      "BOOL": true
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "5432"
+     },
+     "servei": {
+      "S": "postgresql"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "PostgreSQL"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "6379"
+     },
+     "servei": {
+      "S": "valkey"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "Valkey / Redis"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  },
+  {
+   "PutRequest": {
+    "Item": {
+     "port": {
+      "N": "8080"
+     },
+     "servei": {
+      "S": "http-alt"
+     },
+     "protocol": {
+      "S": "tcp"
+     },
+     "descripcio": {
+      "S": "HTTP alternatiu (proxies, proves)"
+     },
+     "xifrat": {
+      "BOOL": false
+     }
+    }
+   }
+  }
+ ]
+}

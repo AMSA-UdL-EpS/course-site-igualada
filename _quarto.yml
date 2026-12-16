@@ -105,6 +105,16 @@ website:
               contents: 
                 - modules/unit-05/pralabs/01-virt.qmd
                 - modules/unit-05/pralabs/02-virt.qmd
+
+        - section: "Unitat 6: Computació al núvol amb AWS"
+          contents:
+            - section: Teoria
+              contents:
+                - modules/unit-06/theory/01-aws.qmd
+            - section: Pralabs
+              contents:
+                - modules/unit-06/pralabs/01-aws-serverless.qmd
+                - modules/unit-06/pralabs/02-aws-projecte.qmd
             
     - section: "Exàmens"
       contents:

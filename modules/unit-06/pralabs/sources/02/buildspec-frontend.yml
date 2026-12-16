@@ -1,0 +1,45 @@
+# buildspec-frontend.yml — etapa "Web" de la pipeline.
+# Va a l'arrel del repositori. Llegeix les sortides de la pila de l'aplicació,
+# construeix la SPA amb aquests valors i la publica a S3 + CloudFront.
+version: 0.2
+
+env:
+  shell: bash
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+  build:
+    commands:
+      - |
+        set -euo pipefail
+        out() {
+          aws cloudformation describe-stacks --stack-name "$APP_STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+        }
+        SITE_BUCKET=$(out SiteBucketName)
+        DISTRIBUTION_ID=$(out DistributionId)
+        SITE_URL=$(out SiteUrl)
+
+        # Configuració que Vite incrusta a la SPA en temps de construcció (cap secret!)
+        cat > frontend/.env.production <<EOF
+        VITE_API_URL=$(out ApiUrl)
+        VITE_COGNITO_AUTHORITY=https://cognito-idp.${AWS_REGION}.amazonaws.com/$(out UserPoolId)
+        VITE_COGNITO_CLIENT_ID=$(out UserPoolClientId)
+        VITE_COGNITO_DOMAIN=$(out CognitoDomainUrl)
+        VITE_SITE_URL=$SITE_URL
+        EOF
+        echo "--- frontend/.env.production ---"; cat frontend/.env.production
+
+        npm ci --prefix frontend
+        npm run build --prefix frontend
+
+        # index.html sense memòria cau; la resta (fitxers amb hash al nom) amb memòria cau llarga
+        aws s3 sync frontend/dist "s3://$SITE_BUCKET" --delete \
+          --exclude index.html --cache-control "public,max-age=31536000,immutable"
+        aws s3 cp frontend/dist/index.html "s3://$SITE_BUCKET/index.html" \
+          --cache-control "no-cache"
+
+        aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*" > /dev/null
+        echo "Publicat a $SITE_URL"

@@ -1,0 +1,701 @@
+---
+title: "Projecte: una aplicació web completa a AWS"
+subtitle: "Unitat 6 · AWS · SPA, Cognito, Lambda, RDS privat, CloudFormation i CI/CD"
+lang: ca
+---
+
+En aquest projecte construireu i desplegareu una **aplicació web real** a AWS, amb l'ajuda de la vostra IA de programació. No es tracta que la IA ho faci tot: es tracta que **vosaltres dirigiu** la construcció d'un sistema com els que es fan a la indústria, i que entengueu i pugueu justificar cada peça.
+
+Quan acabeu, tindreu:
+
+-   Una **SPA** (Vite + React) publicada a **S3 + CloudFront**, amb HTTPS.
+-   **Inici de sessió** d'usuaris amb **Cognito** i un rol d'administrador.
+-   Una **API** a **API Gateway** amb **Lambda**, protegida amb tokens JWT.
+-   Una base de dades **PostgreSQL a RDS** a la qual **només es pot arribar per xarxa privada**.
+-   **Tota la infraestructura descrita amb CloudFormation**.
+-   Una **pipeline de CI/CD**: cada `git push` a GitHub construeix i desplega l'aplicació sola.
+
+::: {.callout-note title="Com funciona aquesta guia"}
+-   Seguiu els apartats **en ordre**. Els apartats 2 i 3 són de lectura i preparació: no us els salteu, s'hi expliquen les limitacions del Learner Lab que la vostra IA **no coneix**.
+-   Treballareu en **dues iteracions**: primer un **esquelet** que funciona de punta a punta, després la **funcionalitat** del vostre projecte.
+-   Us donem fets els fitxers de la pipeline. Els de l'aplicació (plantilla, backend i frontend) els generareu amb la IA a partir dels **prompts** de l'apartat 5.
+-   Les **preguntes** marcades amb ✏️ van a la memòria.
+:::
+
+## 1. L'arquitectura
+
+![Arquitectura de l'aplicació: la SPA es descarrega de CloudFront (bucket S3 privat amb OAC); l'usuari inicia sessió a Cognito; la SPA crida API Gateway amb el token; l'autoritzador JWT el valida i invoca la Lambda, que viu en dues subxarxes privades d'una VPC sense Internet Gateway ni NAT, llegeix la contrasenya a Secrets Manager per un VPC endpoint i consulta RDS PostgreSQL. Des d'Internet no es pot arribar a la base de dades.](figures/02/arquitectura.svg){fig-align="center" width="100%"}
+
+Hi ha dues idees clau en aquest disseny:
+
+-   **Res del que guarda dades és públic.** El bucket de la web és privat (només CloudFront hi pot llegir). La base de dades és en subxarxes **sense cap ruta cap a Internet**: ni té IP pública ni hi ha cap porta d'entrada a la VPC. L'única peça que hi parla és la Lambda, i només pel port 5432 (ho imposen els *security groups*).
+-   **La Lambda tampoc surt a Internet.** Per llegir la contrasenya de la base de dades a Secrets Manager fa servir un **VPC endpoint**: una interfície de xarxa privada dins de la VPC que porta a Secrets Manager sense passar per Internet (AWS PrivateLink). No cal cap NAT Gateway, que a més és car.
+
+I així és com arriba el codi a producció:
+
+![La pipeline: un git push a GitHub dispara CodePipeline, que descarrega el codi (Source), empaqueta el backend amb CodeBuild (Package), crea o actualitza la pila de l'aplicació amb CloudFormation (DeployInfra) i construeix i publica la SPA a S3 i CloudFront amb un altre CodeBuild (Web).](figures/02/pipeline.svg){fig-align="center" width="100%"}
+
+## 2. El projecte
+
+### La proposta: «Estat dels serveis»
+
+Una **pàgina d'estat** com les de GitHub o AWS, per als serveis de l'EPS (Campus Virtual, correu, Wi-Fi, VPN...), amb un petit gestor d'incidències:
+
+-   **Qualsevol persona** (sense iniciar sessió) veu la llista de serveis amb el seu estat (`operatiu`, `degradat`, `caigut`) i quantes incidències obertes té cadascun.
+-   **Un usuari registrat** pot **notificar una incidència** d'un servei i veure l'estat de les seves.
+-   **Un administrador** (grup `admins` de Cognito) veu totes les incidències, en canvia l'estat (`oberta`, `investigant`, `resolta`) i canvia l'estat dels serveis.
+
+És un projecte petit, però toca tot el que importa: contingut públic i privat, dos rols, una base de dades relacional amb dues taules relacionades, i un punt natural per afegir una memòria cau (la pàgina pública és la que més es consulta).
+
+### O el vostre projecte
+
+Podeu proposar una altra aplicació, **sempre que compleixi el nucli** (apartat següent). Alguns exemples: reserva de sales o de material del laboratori, borsa de pisos d'estudiants, intercanvi de llibres de segona mà, gestor de torns d'un club, inventari de components d'una associació. Escriviu la proposta en un paràgraf i valideu-la amb el professor **abans** de començar la iteració 2.
+
+### El nucli: requisits mínims
+
+::: {.callout-important title="Obligatori en qualsevol projecte"}
+| \# | Requisit | Com es comprova |
+|:--|:---|:---|
+| R1 | SPA amb Node.js (Vite) en un repositori de **GitHub** | El repositori |
+| R2 | **Pipeline**: un `git push` a `main` desplega backend, infraestructura i frontend sense tocar la consola | Fer un canvi i un push davant del professor |
+| R3 | **Tota** la infraestructura de l'aplicació a `infra/app.yaml` (CloudFormation) | Esborrar la pila i recrear-la amb la pipeline |
+| R4 | Frontend a **S3 privat + CloudFront** (OAC) | `curl` directe al bucket → `403` |
+| R5 | **Cognito**: registre, inici i tancament de sessió | Demo |
+| R6 | **API Gateway + Lambda** amb **autoritzador JWT**; almenys una ruta pública i diverses de privades | `curl` sense token → `401` |
+| R7 | **Autorització per rol**: alguna acció només per al grup `admins` | Usuari normal → `403` |
+| R8 | **Dades privades**: RDS en subxarxes privades, sense IP pública, SG que només admet la Lambda, secret a Secrets Manager via **VPC endpoint**, **sense** Internet Gateway ni NAT | Evidències de l'apartat 9 |
+| R9 | **README** amb diagrama, instruccions, estimació de costos i ús de la IA | El repositori |
+:::
+
+**Extres** (pugen nota, apartat 11): memòria cau amb **Valkey**, tests automàtics a la pipeline, alarmes de CloudWatch, un entorn de proves separat...
+
+## 3. Abans de començar: el Learner Lab
+
+La vostra IA coneix AWS, però **no sap que treballeu en un compte retallat**. Si no li ho dieu, us generarà plantilles que fallaran. Aquestes són les regles:
+
+| Restricció | Conseqüència per al projecte |
+|:---|:---|
+| Només regions `us-east-1` i `us-west-2` | Treballeu a `us-east-1`. A les plantilles, `${AWS::Region}`, mai la regió escrita a mà |
+| **No es poden crear rols ni polítiques d'IAM** | Cap recurs `AWS::IAM::*`. Tota Lambda, CodeBuild, CodePipeline o acció de CloudFormation fa servir el rol **`LabRole`** |
+| Instàncies petites | RDS `db.t3.micro`; Valkey (si en feu servir) `cache.t3.micro` |
+| Pressupost limitat | Sense NAT Gateway. RDS sense Multi-AZ. Atureu o esborreu el que no feu servir (apartat 12) |
+| Les sessions duren 4 hores | Els recursos **es mantenen** entre sessions. No doneu per fet que tancar la sessió atura RDS: **atureu-lo vosaltres** |
+| Alguns serveis o accions poden estar restringits | Proveu la connexió amb GitHub **el primer dia** (apartat 6). Si no funciona, hi ha un **pla B** |
+
+::: {.callout-warning title="Nom del projecte"}
+Trieu un nom curt en minúscules, per exemple `status-ramon`. Es fa servir com a prefix de tot i com a part del domini de Cognito, que **no pot contenir** les paraules `aws`, `amazon` ni `cognito`.
+:::
+
+**Pregunta ✏️.** Per què creieu que el Learner Lab no deixa crear rols d'IAM? Quin risc tindria per a AWS Academy si ho permetés?
+
+::: {.callout-tip collapse="true" title="Resposta"}
+Qui pot crear rols i polítiques pot **donar-se permisos a si mateix** i sortir dels límits de l'entorn (per exemple, crear un rol amb `AdministratorAccess`, fer-lo assumir per una EC2 i des d'allà fer coses que el Learner Lab prohibeix, o crear usuaris amb claus permanents que sobrevisquin a la sessió). Crear identitats i permisos és l'operació més sensible d'un compte d'AWS: per això el Learner Lab us dona un rol ja fet (`LabRole`) amb permisos acotats i no us deixa crear-ne cap.
+:::
+
+## 4. Preparar el repositori
+
+### Programari
+
+::: {.programari}
+-   **Node.js 22 o posterior** i `npm` per al frontend (`node --version`).
+-   **Git** i un compte de **GitHub**.
+-   **Python 3.12 o posterior** (`python3 --version`) per al backend i per instal·lar `cfn-lint`: `pip install cfn-lint` (o `pipx install cfn-lint`).
+-   La vostra **IA de programació** (Claude Code, Copilot, Cursor...).
+-   No cal la CLI d'AWS al vostre ordinador: les ordres d'AWS les fareu a **CloudShell**.
+:::
+
+### Estructura
+
+Creeu un repositori **nou** a GitHub (públic o privat), cloneu-lo i deixeu-lo així:
+
+``` bash
+el-vostre-repo/
+├── AGENTS.md                  ← context per a la IA (apartat 5.1)
+├── README.md
+├── .gitignore
+├── buildspec-backend.yml      ← us el donem, no el toqueu
+├── buildspec-frontend.yml     ← us el donem, no el toqueu
+├── comprova-plantilla.sh      ← us el donem
+├── infra/
+│   ├── pipeline.yaml          ← us el donem, no el toqueu
+│   └── app.yaml               ← el genera la IA
+├── backend/                   ← el genera la IA (Python)
+│   ├── app.py                 ← la Lambda (handler: app.handler)
+│   └── requirements.txt       ← dependències (la pipeline fa pip install)
+└── frontend/                  ← el genera la IA (Vite + React)
+    ├── package.json
+    ├── package-lock.json
+    ├── index.html
+    └── src/...
+```
+
+Baixeu els fitxers que us donem:
+
+-   [**buildspec-backend.yml**](sources/02/buildspec-backend.yml) i [**buildspec-frontend.yml**](sources/02/buildspec-frontend.yml) → a l'arrel.
+-   [**comprova-plantilla.sh**](sources/02/comprova-plantilla.sh) → a l'arrel.
+-   [**pipeline.yaml**](sources/02/pipeline.yaml) → a `infra/`.
+
+``` bash
+SITE=https://igualada.amsa.udl.cat
+BASE=$SITE/modules/unit-06/pralabs/sources/02
+curl -sSfO $BASE/buildspec-backend.yml
+curl -sSfO $BASE/buildspec-frontend.yml
+curl -sSfO $BASE/comprova-plantilla.sh
+mkdir -p infra && curl -sSf $BASE/pipeline.yaml -o infra/pipeline.yaml
+```
+
+I un `.gitignore` com aquest:
+
+``` bash
+node_modules/
+dist/
+__pycache__/
+.venv/
+.env.local
+.env.production
+backend/rds-ca.pem
+packaged.yaml
+.DS_Store
+```
+
+Llegiu els dos `buildspec` i `pipeline.yaml` abans de continuar: són curts i estan comentats.
+
+**Pregunta ✏️.** A `buildspec-frontend.yml`, d'on surten els valors de `VITE_API_URL` i `VITE_COGNITO_CLIENT_ID`? Per què no estan escrits enlloc del codi del frontend? Seria un problema de seguretat que acabin dins del JavaScript que es baixa el navegador?
+
+::: {.callout-tip collapse="true" title="Resposta"}
+Surten de les **sortides (Outputs) de la pila** de CloudFormation: el buildspec les llegeix amb `aws cloudformation describe-stacks` i les escriu a `frontend/.env.production`, que Vite incrusta en el build. Així el codi no depèn de cap compte concret: si esborreu la pila i la torneu a crear (amb IDs nous), el pròxim build agafa els valors nous.
+
+No és cap problema que siguin al navegador: la URL de l'API, l'ID del *user pool* i l'ID del client **són públics per naturalesa** (el client de Cognito és un client públic, sense secret, i per això fa servir PKCE). El que **mai** ha d'anar al frontend són secrets: contrasenyes, claus d'API privades, la contrasenya de la base de dades.
+:::
+
+## 5. Els prompts per a la IA
+
+Aquí teniu els prompts. Copieu-los **tal qual** (completant el que hi ha entre `<...>`). Estan pensats perquè la IA generi exactament el format que la pipeline espera.
+
+::: {.callout-important title="Vosaltres en sou responsables"}
+La IA s'equivoca, sobretot amb CloudFormation (propietats inventades, referències circulars, permisos). **Llegiu tot el que genera.** A la defensa us podem preguntar per qualsevol línia de `app.yaml`. Al README heu d'explicar quins prompts heu fet servir i què heu hagut de corregir.
+:::
+
+### 5.1 Context permanent: `AGENTS.md`
+
+La majoria d'eines llegeixen automàticament un fitxer de context a l'arrel del repositori (`AGENTS.md`, `CLAUDE.md` a Claude Code, `.github/copilot-instructions.md` a Copilot...). Deseu-hi aquest text amb el nom que faci servir la vostra eina. Si la vostra eina no en llegeix cap, enganxeu-lo al principi de cada conversa.
+
+```` markdown
+# Context del projecte
+
+Ets l'assistent de programació d'un estudiant d'Enginyeria Informàtica (UdL) que fa el projecte final d'AWS de l'assignatura AMSA. L'estudiant NO té experiència prèvia amb AWS:
+explica breument cada decisió i no amaguis res.
+
+## Què construïm
+<Enganxeu aquí la descripció del vostre projecte: què fa, quins tipus d'usuari hi ha i què pot fer cadascun. Si feu la proposta "Estat dels serveis", copieu l'apartat «La proposta» de l'enunciat.>
+
+## Arquitectura (no la canviïs si no t'ho demano explícitament)
+- Frontend: SPA amb Vite + React (JavaScript) a `frontend/`. Es publica en un bucket S3 PRIVAT servit per CloudFront amb Origin Access Control (OAC).
+- Autenticació: Amazon Cognito (user pool + managed login / Hosted UI). OAuth 2.0 authorization code + PKCE, client públic sense secret. A la SPA: `react-oidc-context`.
+- API: API Gateway HTTP API (AWS::ApiGatewayV2) amb autoritzador JWT de Cognito. Rutes públiques: `GET /api/public/{proxy+}` (sense autorització). La resta, sota `/api/{proxy+}`, amb el JWT obligatori i un route per mètode (GET, POST, PUT, DELETE), MAI `ANY` (el preflight OPTIONS de CORS l'ha de resoldre API Gateway).
+- Backend: UNA sola funció Lambda en Python 3.14 (`python3.14`) a `backend/`, connectada a la VPC.
+- Dades: RDS PostgreSQL en subxarxes privades. Contrasenya gestionada per RDS a Secrets Manager (`ManageMasterUserPassword: true`).
+- Xarxa: VPC pròpia amb DUES subxarxes PRIVADES en dues AZ. Sense Internet Gateway, sense NAT Gateway i sense subxarxes públiques. La Lambda arriba a Secrets Manager per un VPC endpoint d'interfície (`com.amazonaws.${AWS::Region}.secretsmanager`, PrivateDnsEnabled).
+- Infraestructura com a codi: tota la infraestructura de l'aplicació és a `infra/app.yaml` (CloudFormation en YAML). `infra/pipeline.yaml`, `buildspec-backend.yml` i `buildspec-frontend.yml` JA ESTAN FETS: no els modifiquis.
+
+## Restriccions de l'entorn: AWS Academy Learner Lab (OBLIGATÒRIES)
+1. Regió us-east-1. A les plantilles no escriguis mai la regió: `${AWS::Region}`.
+2. NO es poden crear recursos d'IAM. Prohibit qualsevol `AWS::IAM::*`. Tota propietat `Role`, `ServiceRole` o `RoleArn` rep el paràmetre `LabRoleArn`.
+3. CloudFormation pur: res de SAM (`Transform: AWS::Serverless-2016-10-31`), CDK, Terraform, macros ni recursos personalitzats (Custom::).
+4. Mides petites: RDS `db.t3.micro`, 20 GB `gp3`, `MultiAZ: false`, `BackupRetentionPeriod: 0`, `DeletionProtection: false`, `PubliclyAccessible: false`, `DeletionPolicy: Delete` i `UpdateReplacePolicy: Delete`.
+5. Pressupost limitat: cap NAT Gateway ni cap recurs que no s'hagi demanat.
+
+## Contracte de `infra/app.yaml` (la pipeline en depèn: respecta'l exactament)
+- Paràmetres: `ProjectName` (String, AllowedPattern `^[a-z][a-z0-9-]{2,20}$`) i `LabRoleArn` (String). Qualsevol altre paràmetre ha de tenir valor per defecte.
+- Outputs amb aquests noms exactes:
+  - `SiteUrl`: `https://<domini de CloudFront>/` (amb barra final)
+  - `SiteBucketName`, `DistributionId`
+  - `ApiUrl`: `https://<api-id>.execute-api.<regió>.amazonaws.com` (sense barra final)
+  - `UserPoolId`, `UserPoolClientId`
+  - `CognitoDomainUrl`: `https://<prefix>.auth.<regió>.amazoncognito.com`
+- Lambda: `Code: ../backend` (ruta local: la pipeline executa `aws cloudformation package`), `Handler: app.handler`, `Runtime: python3.14`, `Role: !Ref LabRoleArn`.
+- Prefix `${ProjectName}` als noms. Noms globals (buckets, domini de Cognito) amb `${AWS::AccountId}` perquè siguin únics. Noms fixos (l'enunciat hi fa referència): `FunctionName: ${ProjectName}-api`, `DBInstanceIdentifier: ${ProjectName}-db` i `UserPoolName: ${ProjectName}-users`.
+
+## Contracte del backend
+- Codi a `backend/app.py`, funció `handler(event, context)`. Si cal, més mòduls a `backend/` (importats des d'`app.py`).
+- `backend/requirements.txt` amb les dependències i versions fixades. Per a PostgreSQL, `pg8000` (Python pur: no cal compilar res). `boto3` ja és al runtime de Lambda: no l'afegeixis a `requirements.txt`. La pipeline fa `pip install -r backend/requirements.txt -t backend/`.
+- Variables d'entorn: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_SECRET_ARN` (el secret té `username` i `password`).
+- TLS amb RDS verificant el certificat amb `backend/rds-ca.pem` (el baixa la pipeline; és al .gitignore): `ssl.create_default_context(cafile=...)`. Una sola connexió `pg8000.native.Connection`, creada fora del handler i reutilitzada entre invocacions; si falla perquè s'ha tancat, torna-la a obrir. Consultes SEMPRE parametritzades.
+- Esdeveniments d'API Gateway HTTP API, payload 2.0. Les afirmacions del JWT són a `event.requestContext.authorizer.jwt.claims`; `cognito:groups` pot arribar com a text amb el format `[admins altres]`: parseja-ho de manera robusta.
+- La base de dades NO és accessible des de fora: crea l'esquema amb `CREATE TABLE IF NOT EXISTS` (i dades inicials amb `ON CONFLICT DO NOTHING`) la primera vegada que la Lambda s'hi connecta.
+- Respostes JSON amb codis HTTP correctes (400, 401, 403, 404, 500). Mai retornis detalls interns d'un error al client; registra'ls amb `print` o `logging`.
+
+## Contracte del frontend
+- Vite + React a `frontend/`. `npm run build` genera `frontend/dist`.
+- Configuració NOMÉS amb variables de Vite: `VITE_API_URL`, `VITE_COGNITO_AUTHORITY`, `VITE_COGNITO_CLIENT_ID`, `VITE_COGNITO_DOMAIN`, `VITE_SITE_URL`. Cap valor escrit al codi.
+- `redirect_uri` i `post_logout_redirect_uri` = `window.location.origin + "/"` (així funciona igual a CloudFront i a `http://localhost:5173`).
+- Crides a l'API amb `Authorization: Bearer <access_token>`.
+- Tancar sessió: `removeUser()` i redirigir a `${VITE_COGNITO_DOMAIN}/logout` amb els paràmetres `client_id` i `logout_uri` (l'origen amb barra final).
+
+## Com has de treballar
+- Abans d'escriure codi, explica el pla en 5-10 línies.
+- Genera fitxers complets, no fragments.
+- Si et demano alguna cosa que contradiu aquest fitxer, avisa'm abans de fer-la.
+- Comentaris del codi en català.
+````
+
+### 5.2 Iteració 1: l'esquelet de punta a punta
+
+L'objectiu de la primera iteració **no** és la funcionalitat: és tenir **tota la cadena funcionant** (push → pipeline → infraestructura → web amb login → API privada → base de dades) amb el mínim codi possible. Quan això funcioni, afegir funcionalitat és fàcil. Si ho intenteu fer tot de cop i falla, no sabreu on.
+
+**Prompt 1 · La infraestructura**
+
+```` markdown
+Llegeix AGENTS.md. Genera el fitxer complet infra/app.yaml (CloudFormation YAML) amb:
+
+XARXA
+- VPC 10.20.0.0/16 amb EnableDnsSupport i EnableDnsHostnames.
+- Dues subxarxes privades (10.20.1.0/24 i 10.20.2.0/24) a les dues primeres AZ (!Select amb !GetAZs ""), MapPublicIpOnLaunch false, i una taula de rutes associada a totes dues (només la ruta local; NO afegeixis cap ruta 0.0.0.0/0).
+- Security groups:
+  - sg de la Lambda: sense entrada; sortida només TCP 443 i 5432 cap al CIDR de la VPC.
+  - sg de la BD: entrada TCP 5432 NOMÉS des del sg de la Lambda (SourceSecurityGroupId).
+  - sg de l'endpoint: entrada TCP 443 NOMÉS des del sg de la Lambda. (Les GroupDescription només amb caràcters ASCII.)
+- VPC endpoint d'interfície per a Secrets Manager a les dues subxarxes, PrivateDnsEnabled.
+
+BASE DE DADES
+- DBSubnetGroup amb les dues subxarxes.
+- RDS PostgreSQL amb tots els valors de les restriccions d'AGENTS.md, DBName per paràmetre (per defecte appdb), MasterUsername appadmin, ManageMasterUserPassword true, StorageEncrypted true.
+
+WEB
+- Bucket S3 privat (PublicAccessBlockConfiguration tot a true, OwnershipControls BucketOwnerEnforced, xifrat SSE-S3), DeletionPolicy Delete.
+- CloudFront OriginAccessControl (s3, sigv4, always) i una Distribution amb DefaultRootObject index.html, ViewerProtocolPolicy redirect-to-https, CachePolicyId de la política gestionada CachingOptimized (658327ea-f89d-4fab-a63d-7e88639e58f6), PriceClass_100, i CustomErrorResponses 403 i 404 -> /index.html amb codi 200 (rutes de la SPA). L'origen fa servir RegionalDomainName del bucket i S3OriginConfig amb OriginAccessIdentity buida.
+- BucketPolicy que només permet s3:GetObject al servei cloudfront.amazonaws.com amb la condició AWS:SourceArn = l'ARN de la distribució.
+
+COGNITO
+- UserPool amb el correu com a nom d'usuari, verificació automàtica del correu, política de contrasenyes raonable i recuperació per correu verificat.
+- UserPoolDomain amb el prefix ${ProjectName}-${AWS::AccountId}.
+- UserPoolClient públic (GenerateSecret false), flux OAuth code, scopes openid email profile, proveïdor COGNITO, CallbackURLs i LogoutURLs = https://<domini CloudFront>/ i http://localhost:5173/, ExplicitAuthFlows ALLOW_USER_SRP_AUTH i ALLOW_REFRESH_TOKEN_AUTH, PreventUserExistenceErrors ENABLED.
+- UserPoolGroup "admins".
+
+API I LAMBDA
+- La funció Lambda del contracte, dins de la VPC (les dues subxarxes i el sg de la Lambda), 512 MB, timeout 15 s, variables DB_HOST, DB_PORT (Endpoint.Address i Endpoint.Port), DB_NAME i DB_SECRET_ARN (!GetAtt <BD>.MasterUserSecret.SecretArn).
+- Un LogGroup /aws/lambda/<nom de la funció> amb 7 dies de retenció.
+- API HTTP (ApiGatewayV2) amb CorsConfiguration: orígens https://<domini CloudFront> i http://localhost:5173, mètodes GET POST PUT DELETE OPTIONS, capçaleres authorization i content-type.
+- Autoritzador JWT: IdentitySource $request.header.Authorization, Issuer https://cognito-idp.${AWS::Region}.amazonaws.com/<UserPool>, Audience = el client.
+- Una integració AWS_PROXY amb PayloadFormatVersion "2.0".
+- Routes: "GET /api/public/{proxy+}" sense autorització, i "GET /api/{proxy+}", "POST /api/{proxy+}", "PUT /api/{proxy+}", "DELETE /api/{proxy+}" amb el JWT.
+- Stage $default amb AutoDeploy i límits de peticions per defecte (ràfega 50, ritme 20).
+- AWS::Lambda::Permission per a apigateway.amazonaws.com amb SourceArn de l'API.
+
+OUTPUTS: els del contracte d'AGENTS.md, i també DatabaseEndpoint.
+
+Comprova que no hi ha dependències circulars (penseu en CloudFront, Cognito i CORS) i, al final, explica'm en una taula cada recurs i per què hi és.
+````
+
+**Prompt 2 · El backend mínim**
+
+```` markdown
+Llegeix AGENTS.md. Genera backend/app.py i backend/requirements.txt amb només:
+- GET /api/public/health -> { ok: true, db: <hora del servidor PostgreSQL (SELECT now())> }. Sense autenticació: serveix per comprovar que la Lambda arriba a RDS.
+- GET /api/me -> { sub, username, groups } a partir de les afirmacions del JWT.
+- Qualsevol altra ruta -> 404 en JSON.
+
+Llegeix el secret de Secrets Manager amb boto3 (ja és al runtime) una sola vegada per entorn d'execució. Fes servir pg8000 amb TLS i el fitxer rds-ca.pem, tal com diu AGENTS.md. Afegeix-hi type hints i docstrings curts.
+````
+
+::: {.callout-note title="boto3 al backend"}
+El backend fa servir [boto3](https://docs.aws.amazon.com/boto3/latest/), l'SDK d'AWS per a Python, per a una sola cosa: llegir la contrasenya de la base de dades: crea un client amb `boto3.client("secretsmanager")` i en crida la funció `get_secret_value(SecretId=...)`. La resposta porta un camp `SecretString`, que és un JSON amb `username` i `password`.
+
+Funciona sense Internet gràcies al VPC endpoint: boto3 crida `secretsmanager.us-east-1.amazonaws.com` com sempre, però dins de la VPC aquest nom resol a la IP privada de l'endpoint (`PrivateDnsEnabled`). Si la IA us proposa altres crides de boto3 (S3, DynamoDB, SES...), recordeu que cada servei nou necessita **el seu** VPC endpoint, i comproveu a la documentació (**API reference → Available services**) que la funció i els paràmetres existeixen.
+:::
+
+**Prompt 3 · El frontend mínim**
+
+```` markdown
+Llegeix AGENTS.md. Crea una SPA amb Vite + React a frontend/ (digues-me les ordres per crear-la amb npm create vite@latest) i implementa:
+- AuthProvider de react-oidc-context configurat amb les variables VITE_* d'AGENTS.md, response_type "code", scope "openid email profile", i onSigninCallback que netegi els paràmetres ?code=...&state=... de la URL.
+- Una pàgina amb: botó "Inicia sessió" / "Tanca la sessió" segons l'estat; el correu de l'usuari si ha iniciat sessió; un botó que crida GET /api/public/health i un que crida GET /api/me amb el token d'accés, i mostra les respostes en un <pre>.
+- Un fitxer src/api.js amb una funció apiFetch(path, { token, method, body }) que afegeixi la capçalera Authorization i converteixi els errors HTTP en excepcions amb el missatge.
+- Un fitxer frontend/.env.example amb les cinc variables i un comentari de com omplir-les.
+
+Mantén-ho senzill: sense llibreries de components ni de rutes per ara.
+````
+
+Abans de fer *push*, comproveu-ho a l'ordinador:
+
+``` bash
+bash comprova-plantilla.sh              # restriccions i contracte de la plantilla
+python3 -m py_compile backend/app.py         # sintaxi del backend
+npm ci --prefix frontend && npm run build --prefix frontend
+git add . && git commit -m "Iteració 1: esquelet" && git push
+```
+
+::: {.callout-tip title="Si comprova-plantilla.sh es queixa"}
+No ho arregleu a mà sense entendre-ho: enganxeu la sortida a la IA amb el prompt de depuració (apartat 5.4) i demaneu-li que **expliqui** l'error abans de corregir-lo.
+:::
+
+### 5.3 Iteració 2: la funcionalitat
+
+Quan l'esquelet funcioni (apartat 8), demaneu la funcionalitat. Per a la proposta «Estat dels serveis»:
+
+**Prompt 4 · L'API del projecte**
+
+```` markdown
+Llegeix AGENTS.md i el backend actual. Amplia'l amb aquest model i aquesta API:
+
+Taules (crea-les amb CREATE TABLE IF NOT EXISTS, amb CHECK per als estats):
+- services(id serial PK, name text únic, status 'operational'|'degraded'|'down', updated_at timestamptz). Dades inicials: Campus Virtual, Correu, Wi-Fi eduroam, VPN.
+- incidents(id serial PK, service_id FK, title text 3-120 caràcters, description text, status 'open'|'investigating'|'resolved', reporter_sub text, created_at timestamptz).
+
+Rutes:
+- GET  /api/public/status      públic: serveis amb el seu estat i nombre d'incidències no resoltes
+- GET  /api/incidents          usuari: les seves; admin: totes (les 100 més recents)
+- POST /api/incidents          usuari: { serviceId, title, description } -> 201
+- PUT  /api/incidents/{id}     només admins: { status }
+- PUT  /api/services/{id}      només admins: { status }
+
+Valida totes les entrades, fes servir SEMPRE consultes parametritzades (paràmetres de pg8000, mai f-strings), retorna 403 si un usuari normal intenta una acció d'admin, i 400 amb un missatge clar si les dades no són vàlides. Mantén /api/public/health i /api/me.
+````
+
+**Prompt 5 · El frontend del projecte**
+
+```` markdown
+Llegeix AGENTS.md, el frontend actual i el backend. Construeix la interfície:
+- Pàgina pública (sense sessió): llista de serveis amb un indicador de color segons l'estat i el nombre d'incidències obertes. S'actualitza cada 30 segons.
+- Amb sessió: formulari per notificar una incidència (selector de servei, títol, descripció) i la llista de les meves incidències.
+- Si l'usuari és del grup admins (llegeix cognito:groups del token): taula de totes les incidències amb un selector per canviar-ne l'estat, i selector d'estat per a cada servei.
+
+Afegeix react-router amb les rutes /, /incidencies i /admin (CloudFront ja retorna index.html per a qualsevol ruta). Gestiona els estats de càrrega i d'error. Estil net amb CSS propi, sense frameworks pesants.
+````
+
+Si feu un projecte propi, escriviu els prompts 4 i 5 seguint el mateix esquema: **model de dades**, **rutes amb qui pot fer què**, **pantalles**.
+
+### 5.4 Quan alguna cosa falla
+
+Feu servir aquest prompt, sempre amb **l'error literal**. Demanar «no funciona, arregla-ho» dona respostes dolentes.
+
+```` markdown
+Llegeix AGENTS.md. La pipeline ha fallat a l'etapa <Package | DeployInfra | Web>. Aquest és l'error literal (de <CodeBuild | Events de CloudFormation | logs de la Lambda>):
+
+<enganxeu aquí l'error complet, i a CloudFormation, el PRIMER recurs que ha fallat, no l'últim>
+
+1. Explica'm què vol dir l'error i quina n'és la causa més probable.
+2. Digues-me com comprovar-ho (ordre de la CLI o lloc de la consola).
+3. Proposa el canvi mínim. No canviïs res que no estigui relacionat amb l'error, i recorda les restriccions del Learner Lab.
+````
+
+**Pregunta ✏️.** Al prompt 1 es demana que les rutes privades siguin una per mètode (`GET`, `POST`...) i no `ANY /api/{proxy+}`. Per què? Pista: què envia el navegador abans d'un `POST` amb la capçalera `Authorization` a un altre origen?
+
+::: {.callout-tip collapse="true" title="Resposta"}
+Abans d'una petició «no simple» (amb `Authorization` o `Content-Type: application/json`) a un altre origen, el navegador envia una petició de **preflight** `OPTIONS` **sense** el token. Si hi hagués una ruta `ANY /api/{proxy+}` amb autoritzador JWT, el preflight hi coincidiria, seria rebutjat amb `401` i el navegador bloquejaria la petició real per CORS. Sense cap ruta que coincideixi amb `OPTIONS`, és la configuració CORS d'API Gateway qui respon el preflight automàticament.
+:::
+
+## 6. Connectar GitHub amb AWS
+
+CodePipeline necessita permís per llegir el vostre repositori. Es fa amb una **connexió** (AWS CodeConnections), que instal·la una *GitHub App* al vostre compte de GitHub. Feu-ho **el primer dia**, encara que no tingueu codi: si el vostre Learner Lab no ho permet, ho voldreu saber aviat.
+
+1.  A la consola d'AWS (regió `us-east-1`), cerqueu **CodePipeline**. Al menú de l'esquerra, **Settings → Connections → Create connection**.
+2.  **Provider**: **GitHub**. **Connection name**: `<projecte>-github`. **Connect to GitHub**.
+3.  S'obre una finestra de GitHub: **Authorize AWS Connector for GitHub**.
+4.  A **GitHub Apps**, feu **Install a new app**. Trieu el vostre compte i, a **Repository access**, **Only select repositories** → el repositori del projecte. **Install**.
+5.  De tornada a AWS, **Connect**. L'estat ha de ser **Available**.
+6.  Copieu l'**ARN** de la connexió (comença per `arn:aws:codeconnections:`).
+
+::: {.callout-warning title="Estat Pending"}
+Si la connexió es queda en **Pending** (per exemple, si s'ha creat amb la CLI), no funcionarà fins que feu **Update pending connection** a la consola i completeu els passos 3-5. CodePipeline fallarà amb un error de connexió mentre estigui pendent.
+:::
+
+::: {.callout-caution collapse="true" title="Pla B: si no podeu crear la connexió (AccessDenied)"}
+Si el Learner Lab no us deixa crear connexions, podeu fer el mateix amb **un sol projecte de CodeBuild** disparat per un **webhook** de GitHub, amb el fitxer [**buildspec-all.yml**](sources/02/buildspec-all.yml) (fa les tres feines de la pipeline en un sol pas).
+
+1.  A GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Només el vostre repositori, permisos **Contents: Read-only** i **Webhooks: Read and write**, caducitat curta. És un secret: no el poseu enlloc més.
+2.  A CloudShell, creeu el bucket d'artefactes: `aws s3 mb s3://<projecte>-artifacts-$ACCOUNT_ID`.
+3.  **CodeBuild → Create project**: nom `<projecte>-all`; **Source**: GitHub, **Connect using a personal access token** (enganxeu-lo), el vostre repositori; **Primary source webhook events**: marqueu **Rebuild every time a code change is pushed**, tipus **PUSH**, filtre `HEAD_REF` = `^refs/heads/main$`.
+4.  **Environment**: imatge gestionada **Amazon Linux**, `standard:5.0`; **Service role**: **Existing service role** → `LabRole` (desmarqueu *Allow AWS CodeBuild to modify this service role*). Variables d'entorn: `PROJECT_NAME=<projecte>`, `APP_STACK_NAME=<projecte>-app`, `ARTIFACT_BUCKET` amb el nom del bucket (`<projecte>-artifacts-<compte>`).
+5.  **Buildspec**: **Use a buildspec file**, nom `buildspec-all.yml`. **Create build project**.
+
+A partir d'aquí, cada *push* a `main` executa el build. Saltareu l'apartat 7, i al 8 mirareu el build a CodeBuild en lloc de la pipeline.
+:::
+
+## 7. Desplegar la pipeline (una sola vegada)
+
+La pipeline és **una altra pila** de CloudFormation, que creeu vosaltres una sola vegada. Ella crearà i actualitzarà la pila de l'aplicació cada vegada que feu *push*.
+
+Primer, assegureu-vos que la iteració 1 ja és a GitHub (la pipeline s'executa sola en crear-se). Després, a CloudShell:
+
+``` bash
+PROJECTE=status-ramon                      # el vostre nom de projecte
+REPO=el-vostre-usuari/el-vostre-repo
+CONNEXIO="<enganxeu aquí l'ARN de la connexió>"   # apartat 6
+
+SITE=https://igualada.amsa.udl.cat
+BASE=$SITE/modules/unit-06/pralabs/sources/02
+curl -sSfO $BASE/pipeline.yaml
+aws cloudformation deploy \
+  --template-file pipeline.yaml \
+  --stack-name ${PROJECTE}-pipeline \
+  --parameter-overrides ProjectName=$PROJECTE GitHubRepo=$REPO ConnectionArn=$CONNEXIO
+```
+
+Aneu a **CodePipeline → Pipelines → `<projecte>-pipeline`** i mireu com avança. La **primera execució triga uns 15-20 minuts**: RDS és el recurs més lent de crear. Les següents, si no canvieu la base de dades, en trigaran pocs.
+
+### On mirar quan falla
+
+| Etapa que falla | On és l'error |
+|:---|:---|
+| **Source** | Connexió pendent o sense accés al repositori (apartat 6). Nom del repositori o de la branca mal escrit |
+| **Package** | **Details** de l'acció → logs de CodeBuild. Sovint: un error a `requirements.txt` (paquet o versió que no existeix), o la plantilla no és vàlida |
+| **DeployInfra** | **CloudFormation → Stacks → `<projecte>-app` → Events**. Busqueu el **primer** `CREATE_FAILED` (els següents en són conseqüència) |
+| **Web** | Logs de CodeBuild. Sovint: un `Output` que falta (el contracte) o un error de compilació del frontend |
+| La web carrega però l'API falla | **CloudWatch → Log groups → `/aws/lambda/<projecte>-api`** |
+
+::: {.callout-warning title="Pila en ROLLBACK_COMPLETE"}
+Si la **primera** creació de la pila `<projecte>-app` falla, queda en estat `ROLLBACK_COMPLETE` i **no es pot actualitzar**: cal esborrar-la (`aws cloudformation delete-stack --stack-name <projecte>-app`), esperar que desaparegui, arreglar la plantilla i fer *push* (o **Release change** a la pipeline).
+:::
+
+**Pregunta ✏️.** Mireu `pipeline.yaml`. Quin rol fan servir CodePipeline, els dos projectes de CodeBuild i l'acció de CloudFormation? Què passaria en un compte real d'empresa amb aquest disseny, des del punt de vista del mínim privilegi?
+
+::: {.callout-tip collapse="true" title="Resposta"}
+Tots fan servir `LabRole`, perquè al Learner Lab no se'n poden crear d'altres. En un compte real, cada peça tindria **el seu propi rol** amb només el que necessita: CodePipeline, llegir i escriure al bucket d'artefactes i fer servir la connexió; el CodeBuild de *package*, escriure al bucket d'artefactes; el de *web*, llegir les sortides de la pila, escriure al bucket de la web i invalidar la distribució; i CloudFormation, crear només els tipus de recurs de la plantilla. Si un d'aquests serveis es comprometés, el dany quedaria acotat.
+:::
+
+## 8. Provar l'esquelet
+
+Llegiu les sortides de la pila de l'aplicació a CloudShell:
+
+``` bash
+out() { aws cloudformation describe-stacks --stack-name ${PROJECTE}-app \
+          --query "Stacks[0].Outputs[?OutputKey == '$1'].OutputValue" --output text; }
+SITE=$(out SiteUrl); API=$(out ApiUrl); POOL=$(out UserPoolId)
+echo "Web: $SITE"; echo "API: $API"
+```
+
+### La web i el login
+
+1.  Obriu `$SITE` al navegador. Ha de sortir la vostra SPA.
+2.  **Inicia sessió → Sign up**: registreu-vos amb el vostre correu. Cognito us enviarà un codi de verificació.
+3.  Un cop dins, proveu els botons de `/api/public/health` i `/api/me`.
+
+### Fer-vos administradors
+
+**Cognito → User pools → `<projecte>-users` → Groups → admins → Add user to group** i trieu el vostre usuari. O des de CloudShell:
+
+``` bash
+aws cognito-idp admin-add-user-to-group --user-pool-id $POOL \
+  --username el.vostre@correu.cat --group-name admins
+```
+
+Tanqueu la sessió i torneu a entrar: el grup va **dins del token**, i el token antic no el tenia.
+
+### L'API amb `curl`
+
+Per obtenir el vostre token d'accés, a la consola del navegador (F12) de la vostra web:
+
+``` javascript
+const clau = Object.keys(sessionStorage).find(k => k.startsWith("oidc.user:"));
+const usuari = JSON.parse(sessionStorage.getItem(clau));
+usuari.access_token
+```
+
+``` bash
+TOKEN=eyJraWQiOi...                                   # el que heu copiat
+curl -s $API/api/public/health | jq                   # 200: la Lambda arriba a RDS
+curl -si $API/api/me | head -1                        # 401: sense token
+curl -s -H "Authorization: Bearer $TOKEN" $API/api/me | jq
+
+# Què hi ha dins del token? (és base64url, no xifrat)
+python3 - "$TOKEN" <<'EOF'
+import base64, json, sys
+cos = sys.argv[1].split(".")[1]
+cos += "=" * (-len(cos) % 4)          # base64url sense farciment
+dades = json.loads(base64.urlsafe_b64decode(cos))
+print(json.dumps(dades, indent=1))
+EOF
+```
+
+**Pregunta ✏️.** Quines afirmacions (*claims*) té el token d'accés? Qui ha comprovat que el token és vàlid abans que arribi a la Lambda, i com sap que no l'heu falsificat? Què passa si canvieu un caràcter del token?
+
+::: {.callout-tip collapse="true" title="Resposta"}
+Hi trobareu, entre d'altres, `sub` (identificador únic de l'usuari), `cognito:groups`, `iss` (l'emissor: el vostre *user pool*), `client_id`, `token_use: access`, `scope`, `exp` i `iat` (caducitat i emissió).
+
+L'ha comprovat l'**autoritzador JWT d'API Gateway**: verifica la **signatura** amb les claus públiques del *user pool* (el document JWKS de l'emissor), que l'emissor (`iss`) i el client són els configurats i que no ha caducat. Ningú pot generar una signatura vàlida sense la clau privada de Cognito. Si canvieu un caràcter, la signatura deixa de quadrar i API Gateway respon `401` **sense invocar la Lambda**. Per això la Lambda pot confiar en les afirmacions que rep.
+:::
+
+## 9. Demostrar que les dades són privades
+
+Aquest apartat és el que justifica el requisit R8. Guardeu les sortides per a la memòria.
+
+``` bash
+DB=$(out DatabaseEndpoint)
+VPC=$(aws lambda get-function-configuration --function-name ${PROJECTE}-api \
+        --query VpcConfig.VpcId --output text)
+echo "BD: $DB   VPC: $VPC"
+```
+
+**1. La BD no és pública i resol a una IP privada**
+
+``` bash
+aws rds describe-db-instances --db-instance-identifier ${PROJECTE}-db \
+  --query 'DBInstances[0].[PubliclyAccessible, DBSubnetGroup.Subnets[].SubnetIdentifier]'
+getent hosts $DB            # una adreça 10.20.x.x
+```
+
+**2. Des d'Internet no s'hi pot connectar** (CloudShell és fora de la vostra VPC)
+
+``` bash
+timeout 5 bash -c "</dev/tcp/$DB/5432" && echo "CONNECTAT (malament!)" || echo "Sense connexió (correcte)"
+```
+
+**3. La VPC no té sortida a Internet**
+
+``` bash
+aws ec2 describe-internet-gateways --filters Name=attachment.vpc-id,Values=$VPC --query 'InternetGateways'
+aws ec2 describe-nat-gateways --filter Name=vpc-id,Values=$VPC --query 'NatGateways'
+aws ec2 describe-route-tables --filters Name=vpc-id,Values=$VPC \
+  --query 'RouteTables[].Routes[].[DestinationCidrBlock, GatewayId]' --output table
+```
+
+**4. Només la Lambda pot parlar amb la BD**
+
+``` bash
+aws ec2 describe-security-groups --filters Name=vpc-id,Values=$VPC \
+  --query 'SecurityGroups[].{nom: GroupName, entrada: IpPermissions[].{
+             port: FromPort, des_de_sg: UserIdGroupPairs[].GroupId,
+             des_de_ip: IpRanges[].CidrIp}}'
+```
+
+**5. El bucket de la web no és accessible directament**
+
+``` bash
+BUCKET=$(out SiteBucketName)
+curl -si https://$BUCKET.s3.amazonaws.com/index.html | head -1     # 403
+curl -si $SITE | head -1                                            # 200 per CloudFront
+```
+
+**Pregunta ✏️.** Si traieu el VPC endpoint de Secrets Manager de la plantilla, la pila es desplega bé, però l'API deixa de funcionar. Què veuríeu als logs de la Lambda i per què? Quines dues solucions hi ha, i per què hem triat aquesta?
+
+::: {.callout-tip collapse="true" title="Resposta"}
+La crida a Secrets Manager es quedaria penjada fins al **timeout** de la Lambda (`Task timed out after 15.00 seconds`). El nom `secretsmanager.us-east-1.amazonaws.com` resoldria a IP públiques, i la subxarxa no té cap ruta per arribar-hi.
+
+Solucions: (1) un **VPC endpoint** (el que fem), o (2) subxarxes públiques amb un **NAT Gateway** i rutes `0.0.0.0/0` des de les privades. El NAT dona sortida a **tot Internet** (més superfície d'atac, la Lambda podria exfiltrar dades a qualsevol lloc) i és més car. L'endpoint només obre el camí cap a **un** servei, i el seu SG només admet la Lambda.
+:::
+
+**Pregunta ✏️.** Expliqueu, amb les vostres paraules i amb el diagrama, el camí complet d'una petició `POST /api/incidents`: des del clic fins a la fila a PostgreSQL. Indiqueu en quin punt es fa l'autenticació, en quin l'autorització, i quins *security groups* travessa.
+
+## 10. El dia a dia: canvis, proves en local i tornar enrere
+
+**Un canvi qualsevol**: modifiqueu un text del frontend, `git push`, i mireu la pipeline. Al cap d'uns minuts (i potser un **Ctrl+F5**), el canvi és a producció.
+
+**Desenvolupar en local** contra l'API desplegada, sense esperar la pipeline:
+
+``` bash
+# A CloudShell: genera el contingut de frontend/.env.local
+AUTH=https://cognito-idp.us-east-1.amazonaws.com
+echo "VITE_API_URL=$(out ApiUrl)
+VITE_COGNITO_AUTHORITY=$AUTH/$(out UserPoolId)
+VITE_COGNITO_CLIENT_ID=$(out UserPoolClientId)
+VITE_COGNITO_DOMAIN=$(out CognitoDomainUrl)
+VITE_SITE_URL=http://localhost:5173/"
+```
+
+Copieu la sortida a `frontend/.env.local` al vostre ordinador i executeu `npm run dev --prefix frontend`. Funciona perquè `http://localhost:5173` és a les URL de retorn de Cognito i a l'origen CORS de l'API.
+
+**Canvis d'infraestructura**: es fan **sempre** a `app.yaml` i amb *push*, mai a la consola. Si toqueu un recurs a mà, la plantilla i la realitat divergeixen (*drift*) i el pròxim desplegament us pot desfer el canvi o fallar. Podeu comprovar-ho a **CloudFormation → Stack actions → Detect drift**.
+
+**Tornar enrere**: si una actualització de la pila falla, CloudFormation la desfà sola (*rollback*). Si el que falla és l'aplicació, `git revert` del commit i *push*.
+
+::: {.callout-warning title="Compte amb els canvis que substitueixen recursos"}
+Alguns canvis de propietats (per exemple `DBInstanceIdentifier`, `Engine` o `DBName` d'RDS, o el CIDR d'una subxarxa) obliguen CloudFormation a **substituir** el recurs: crear-ne un de nou i esborrar el vell. En una base de dades, això vol dir **perdre les dades**. Abans de canviar una propietat d'RDS, mireu a la documentació si diu *Update requires: Replacement*.
+:::
+
+## 11. Extres
+
+Trieu-ne els que vulgueu. Per a cadascun, expliqueu al README què heu fet i com ho heu comprovat.
+
+### Memòria cau amb Valkey
+
+La pàgina pública és la que rep més trànsit i les dades canvien poc: és el cas ideal per a una memòria cau.
+
+```` markdown
+Llegeix AGENTS.md. Afegeix una memòria cau a GET /api/public/status:
+- A infra/app.yaml: un AWS::ElastiCache::ReplicationGroup amb Engine valkey, CacheNodeType cache.t3.micro, NumCacheClusters 1, TransitEncryptionEnabled true, un CacheSubnetGroup amb les dues subxarxes privades i un sg nou que només admeti el TCP 6379 des del sg de la Lambda (i afegeix 6379 a la sortida del sg de la Lambda). Passa l'endpoint i el port a la Lambda amb variables CACHE_HOST i CACHE_PORT.
+- Al backend: client `valkey` (valkey-py) amb `ssl=True`, afegit a requirements.txt. GET /api/public/status primer mira la clau "status:v1"; si no hi és, consulta PostgreSQL i la desa 30 segons. Qualsevol PUT d'un admin esborra la clau. Si la memòria cau no respon en 500 ms, continua sense ella.
+- Afegeix una capçalera x-cache: HIT o MISS a la resposta.
+````
+
+Comproveu-ho amb `curl -si $API/api/public/status | grep x-cache` dues vegades seguides. Mesureu la diferència de temps amb `curl -w "%{time_total}\n"`. Valkey també costa per hora: afegiu-lo a l'estimació de costos.
+
+### Altres idees
+
+-   **Tests a la pipeline**: tests unitaris del backend amb `pytest` que s'executen a `buildspec-backend.yml` abans d'empaquetar. Si fallen, no es desplega res. (Aquí sí que podeu modificar el buildspec.)
+-   **Alarmes**: una `AWS::CloudWatch::Alarm` sobre els errors de la Lambda o els `5xx` de l'API.
+-   **Taula d'auditoria a DynamoDB** per a les accions dels administradors, amb un **VPC endpoint de tipus Gateway** per a DynamoDB (és gratuït).
+-   **Entorn de proves**: una segona pila `<projecte>-staging` desplegada des de la branca `develop`.
+-   **CloudFront davant de l'API** (segon origen per a `/api/*`), per servir-ho tot des del mateix domini i oblidar-vos de CORS.
+
+## 12. Costos i neteja
+
+Ordres de magnitud a `us-east-1` (comproveu-los amb l'[AWS Pricing Calculator](https://calculator.aws/)):
+
+| Recurs | Cost aproximat | Comentari |
+|:---|:---|:---|
+| RDS `db.t3.micro` | \~0,02 \$/hora | El més car. **Atureu-lo** quan no treballeu |
+| Emmagatzematge RDS 20 GB | \~2 \$/mes | Es paga encara que estigui aturat |
+| VPC endpoint (2 AZ) | \~0,02 \$/hora | Es paga per hora i per AZ |
+| Secrets Manager | \~0,40 \$/mes per secret | |
+| Lambda, API Gateway, Cognito, S3, CloudFront | ≈ 0 | Amb el trànsit d'una pràctica |
+| CodeBuild, CodePipeline | Cèntims per execució | Es paga per minut |
+
+Deixar-ho tot engegat sense fer res costa al voltant d'**1 \$ al dia**. Amb el pressupost del Learner Lab, n'hi ha de sobres si **atureu RDS** quan acabeu cada sessió:
+
+``` bash
+aws rds stop-db-instance  --db-instance-identifier ${PROJECTE}-db    # en acabar
+aws rds start-db-instance --db-instance-identifier ${PROJECTE}-db    # en començar (uns minuts)
+```
+
+::: {.callout-note title="RDS aturat"}
+AWS torna a engegar automàticament una instància aturada al cap de **7 dies**. Si passareu més temps sense treballar-hi, és millor esborrar la pila de l'aplicació (apartat següent) i deixar que la pipeline la torni a crear quan torneu.
+:::
+
+### Neteja final
+
+Quan el projecte estigui avaluat, en aquest ordre:
+
+``` bash
+# 1. Buidar els buckets (CloudFormation no esborra buckets amb objectes)
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+aws s3 rm s3://${PROJECTE}-web-${ACCOUNT_ID} --recursive
+aws s3 rm s3://${PROJECTE}-artifacts-${ACCOUNT_ID} --recursive
+
+# 2. La pila de l'aplicació (RDS i les interfícies de xarxa de la Lambda poden trigar 10-20 min)
+aws cloudformation delete-stack --stack-name ${PROJECTE}-app
+aws cloudformation wait stack-delete-complete --stack-name ${PROJECTE}-app
+
+# 3. La pila de la pipeline
+aws cloudformation delete-stack --stack-name ${PROJECTE}-pipeline
+
+# 4. La connexió amb GitHub (consola: CodePipeline → Settings → Connections) i, a GitHub,
+#    Settings → Applications → AWS Connector for GitHub → Uninstall
+```
+
+::: {.callout-tip title="Si la pila no s'esborra"}
+Si `DELETE_FAILED`, mireu el recurs que falla a **Events**. Els casos típics són un bucket que no és buit (torneu a buidar-lo: la pipeline pot haver-hi escrit mentrestant) o un *security group* que encara fa servir una interfície de la Lambda (espereu uns minuts i torneu-ho a provar).
+:::
+
+## 13. Lliurament i avaluació
+
+::: {.lliurament}
+-   **Repositori de GitHub** amb tot el codi. Si és privat, afegiu-hi el professor com a col·laborador.
+-   **README.md** amb: descripció del projecte, **diagrama d'arquitectura** (podeu partir del d'aquest enunciat), instruccions per desplegar-lo des de zero, **estimació de costos** mensual, i una secció **«Ús de la IA»**: quines eines i prompts heu fet servir, i què heu hagut de corregir o entendre pel vostre compte.
+-   **Memòria (PDF)** amb les respostes ✏️ i les evidències de l'apartat 9.
+-   **Vídeo de 3-5 minuts**: la web funcionant amb un usuari normal i un d'admin, un `git push` amb un canvi visible que arriba a producció, i les proves de l'apartat 9.
+:::
+
+::: {.rubrica}
+Proposta de pesos:
+
+| Criteri | Pes |
+|:---|:-:|
+| Infraestructura com a codi correcta i reproduïble (R3, R4): la pila es pot esborrar i recrear | 20 % |
+| Pipeline de CI/CD funcionant (R1, R2) | 15 % |
+| Autenticació i autorització (R5, R6, R7) | 15 % |
+| Xarxa privada i seguretat, amb evidències (R8) | 20 % |
+| Funcionalitat i qualitat de l'aplicació | 15 % |
+| Documentació, costos i ús crític de la IA (R9) | 15 % |
+| Extres (apartat 11) | fins a +1 punt |
+:::

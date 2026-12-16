@@ -1,0 +1,460 @@
+---
+title: "Computació al núvol amb AWS"
+subtitle: "Fonaments per començar: infraestructura global, IAM, xarxa, còmput i dades"
+author: "Ramon Trilla Urteaga"
+
+format:
+  revealjs:
+    theme: [simple, ../../../_extensions/udl-course/styles/revealjs.scss, ../../../styles/slides.scss]
+    filters: [ ../../../_extensions/udl-course/components.lua]
+    transition: fade
+    slide-number: true
+    incremental: true
+    chalkboard: false
+    slide-level: 2
+    width: 1600
+    height: 900
+    margin: 0.08
+    center: false
+    footer: 'Administració i Manteniment de Sistemes i Aplicacions (AMSA) &nbsp; <a href="/index.html" class="home-link" aria-label="Inici"><svg class="home-icon" viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 52 C27 43 39 31 60 12 C78 30 93 42 108 51" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 48 C25 64 25 76 24 87 C35 84 45 85 53 87 M95 48 C95 64 95 76 97 87 C87 84 77 85 68 87" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 87V70 C51 64 55 60 60 60 C65 60 69 64 69 70V87Z" fill="currentColor"/><path d="M82 29V17 C82 14 84 13 87 13H94 C96 13 97 15 96 17 C94 20 93 24 94 32Z" fill="currentColor"/></svg></a>'
+editor: visual
+---
+
+## Objectius de la sessió
+
+::: {.objectius title="En acabar la sessió, has de ser capaç de"}
+-   Explicar què canvia quan la infraestructura és **una crida a una API** i qui és responsable de què (**model de responsabilitat compartida**).
+-   Distingir **regió**, **zona de disponibilitat** i **punt de presència**, i dissenyar pensant en **més d'una AZ**.
+-   Llegir una **política d'IAM** i explicar per què un servei fa servir un **rol** i no claus d'accés.
+-   Dibuixar una **VPC** amb subxarxes públiques i privades, i protegir-la amb **security groups** encadenats.
+-   Triar entre **EC2, Elastic Beanstalk i Lambda**, i entre **S3, RDS i DynamoDB**, segons el problema.
+-   Saber què faran **CloudFront, API Gateway, Cognito i CloudFormation** a les pràctiques, i com no esgotar el pressupost.
+:::
+
+# Per què el núvol
+
+## De la sala de servidors a l'API
+
+-   Fins ara (unitats 1-5) heu administrat **una màquina per dins**: com arrenca, els seus discos, els usuaris i els contenidors que hi corren.
+-   Al núvol, demanar una màquina, una base de dades o una xarxa és **una petició HTTPS** a una API. En minuts ja ho teniu.
+-   Es paga **per ús** (hores, GB, peticions), no comprant maquinari per al pic de l'any.
+-   L'administrador no desapareix: **canvia el que administra**. Menys cables i més identitats, xarxes, costos i automatització.
+
+::: fragment
+| Model | Tu gestiones | El proveïdor gestiona | Exemple a AWS |
+|:---|:---|:---|:---|
+| **On-premise** | Tot, des de l'edifici fins a l'aplicació | Res | El CPD de la universitat |
+| **IaaS** | SO (pegats i configuració), runtime, aplicació, dades | Maquinari, xarxa física, hipervisor | EC2 |
+| **PaaS** | Aplicació i dades | També l'SO i el runtime | Elastic Beanstalk, RDS |
+| **Serverless / FaaS** | El codi i les dades | Tot el que hi ha a sota, també l'escalat | Lambda, DynamoDB |
+:::
+
+## Model de responsabilitat compartida
+
+-   **AWS** és responsable de la seguretat **del** núvol: els CPD, el maquinari, la xarxa física, l'hipervisor.
+-   **Vosaltres** sou responsables de la seguretat **al** núvol: les dades, qui hi té accés (IAM), la xarxa (VPC, SG), el xifrat i la configuració.
+-   La frontera **es mou** segons el servei:
+    -   **EC2**: vosaltres pegueu l'SO i configureu el tallafoc.
+    -   **RDS**: AWS pega el motor de base de dades; vosaltres decidiu qui s'hi connecta.
+    -   **Lambda**: només us toca el codi i els seus permisos.
+
+::: {.errorcomu .fragment title="El bucket públic"}
+Moltes filtracions de dades no venen d'un atac sofisticat sinó d'un **bucket S3 configurat com a públic** per error. AWS us ho posa difícil (*Block Public Access* és actiu per defecte), però la configuració és responsabilitat vostra.
+:::
+
+# Infraestructura global
+
+## Regions, zones de disponibilitat i punts de presència
+
+-   **Regió**: una àrea geogràfica amb diverses AZ (`eu-south-2`, `eu-west-3`, `us-east-1`...). Els recursos es creen en una regió i **no se'n mouen sols**.
+-   **Zona de disponibilitat (AZ)**: un o més centres de dades amb **energia, refrigeració i xarxa independents**. Prou lluny entre elles per no caure alhora, prou a prop per replicar amb latència baixa.
+-   **Punt de presència (edge)**: on viuen CloudFront i Route 53, a prop dels usuaris, per servir contingut des de memòria cau.
+-   Hi ha serveis **regionals** (EC2, S3, RDS, Lambda...) i serveis **globals** (IAM, CloudFront, Route 53).
+
+::: {.definicio .fragment title="Per què importa"}
+Quan creeu un recurs, sempre heu de saber **en quina regió** és. És l'error número u dels principiants: "he creat la base de dades però no la veig". Mireu el selector de regió de la consola.
+:::
+
+## Exemple: la regió d'Espanya
+
+::::: columns
+::: {.column width="58%"}
+![](figures/01/regio-espanya.svg){fig-align="center" width="100%" fig-alt="La regió eu-south-2 amb tres AZ a Huesca, Villanueva de Gállego i El Burgo de Ebro, unides per xarxa privada, i un punt de presència de CloudFront a Madrid."}
+:::
+
+::: {.column width="42%"}
+-   **Europe (Spain)**, `eu-south-2`, oberta el **novembre de 2022**.
+-   **3 AZ** a l'Aragó: **Villanueva de Gállego**, **El Burgo de Ebro** i **Huesca**.
+-   Separades desenes de km: una riuada o un tall elèctric en una no afecta les altres.
+-   Les dades **no surten d'Espanya** si no ho decidiu vosaltres.
+-   Amazon hi ha anunciat ampliacions i nous campus a l'Aragó.
+:::
+:::::
+
+## Com triar la regió
+
+-   **Latència**: a prop dels usuaris. Per a Catalunya: `eu-south-2` (Aragó), `eu-west-3` (París), `eu-west-1` (Irlanda)...
+-   **Normativa**: RGPD, dades de salut, contractes públics... sovint obliguen a quedar-se a la UE o al país.
+-   **Serveis**: no tots els serveis ni tots els tipus d'instància arriben a totes les regions alhora.
+-   **Preu**: el mateix servei pot costar diferent segons la regió.
+
+::: fragment
+:::: {.callout-tip title="I per què al laboratori farem servir us-east-1?"}
+L'entorn **AWS Academy Learner Lab** només permet treballar a `us-east-1` i `us-west-2`. Si obriu la consola en una altra regió, veureu errors d'accés. Per a un projecte real a Catalunya, triaríeu probablement `eu-south-2`.
+::::
+:::
+
+## Dissenyar per a la fallada d'una AZ
+
+-   Una AZ **pot caure**. Un disseny seriós reparteix les peces en **almenys dues AZ**.
+-   Recordeu la unitat 1: **HA** dins de la regió (multi-AZ) i **DR** entre regions (multi-regió).
+
+::: fragment
+| Servei | Com es relaciona amb les AZ |
+|:---|:---|
+| **EC2** | Cada instància viu en **una** AZ: en poseu diverses darrere d'un balancejador |
+| **EBS** | Un volum està lligat a la seva AZ |
+| **ELB** | Té nodes a cada AZ que activeu |
+| **RDS Multi-AZ** | Primària en una AZ, rèplica síncrona en una altra, *failover* automàtic |
+| **S3, DynamoDB, Lambda** | Ja es reparteixen entre AZ: no cal fer res |
+:::
+
+::: {.reflexio .fragment}
+Teniu dues EC2 a AZ diferents darrere d'un ALB, però la base de dades RDS només és a la primera AZ (sense Multi-AZ). Què passa si cau la primera AZ? On és ara el punt únic de fallada?
+:::
+
+# Com es parla amb AWS
+
+## Consola, CLI, SDK i infraestructura com a codi
+
+-   Tot és una **API HTTPS** amb peticions signades. La **consola** web, la **CLI** (`aws`) i els **SDK** (JavaScript, Python...) en són clients.
+
+::: fragment
+``` bash
+aws sts get-caller-identity                 # qui sóc? (compte, usuari o rol)
+aws s3 ls                                   # els meus buckets
+aws ec2 describe-instances --query 'Reservations[].Instances[].[InstanceId,State.Name]'
+```
+:::
+
+-   **CloudShell**: un terminal al navegador, ja autenticat i amb la CLI instal·lada. El fareu servir al laboratori.
+-   **Infraestructura com a codi (IaC)**: descriviu els recursos en un fitxer (CloudFormation, Terraform...) i l'eina els crea, els actualitza i els esborra.
+-   Cada recurs té un **ARN**, l'identificador únic: `arn:aws:lambda:us-east-1:123456789012:function:ports-api`.
+-   Les **etiquetes** (*tags*) com `projecte=amsa` serveixen per trobar recursos i repartir costos.
+
+## boto3: AWS des de Python
+
+-   [**boto3**](https://docs.aws.amazon.com/boto3/latest/) és l'**SDK d'AWS per a Python**: cada acció de l'API és una funció, i ell signa les peticions, reintenta i retorna diccionaris.
+-   **client** (baix nivell, una funció per acció) o **resource** (objectes: `Table`, `Bucket`...).
+-   Les **credencials** les busca sol (variables d'entorn, `~/.aws`, el **rol** de la Lambda o l'EC2). Mai al codi.
+-   Ja ve instal·lat a **Lambda** (runtime Python) i a **CloudShell**.
+
+::: fragment
+``` python
+import boto3
+
+s3 = boto3.client("s3")                            # client
+for bucket in s3.list_buckets()["Buckets"]:
+    print(bucket["Name"])
+
+taula = boto3.resource("dynamodb").Table("ports")  # resource
+print(taula.get_item(Key={"port": 22}).get("Item"))
+```
+:::
+
+# IAM: qui pot fer què
+
+## Identitats
+
+-   **Usuari arrel (*root*)**: l'adreça de correu amb què es va crear el compte. Ho pot fer tot, fins i tot tancar el compte. **MFA i no fer-lo servir mai** per a la feina diària.
+-   **Usuaris IAM**: persones o aplicacions amb credencials **a llarg termini**. Avui es prefereix evitar-los (inici de sessió únic amb IAM Identity Center).
+-   **Grups**: conjunts d'usuaris que comparteixen permisos.
+-   **Rols**: identitats **sense contrasenya** que s'**assumeixen** per obtenir **credencials temporals**. Les fan servir els serveis (EC2, Lambda, CodeBuild...) i les persones federades.
+
+::: {.concepte .fragment title="Lligam amb la unitat 4"}
+**Autenticació** (qui ets) i **autorització** (què pots fer). IAM fa totes dues coses per a l'API d'AWS. Cognito, que veurem després, fa el mateix per als usuaris **de la vostra aplicació**.
+:::
+
+## Polítiques
+
+-   Una política és un document JSON: **qui** (implícit o `Principal`) pot fer **quines accions** sobre **quins recursos**, i amb **quines condicions**.
+-   Per defecte, **tot està denegat**. Cal un `Allow`, i un `Deny` explícit **sempre guanya**.
+-   **Polítiques d'identitat** (s'assignen a usuaris, grups i rols) i **polítiques de recurs** (s'assignen al recurs: política d'un bucket, permís d'una Lambda).
+
+::: fragment
+``` json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["dynamodb:GetItem", "dynamodb:Scan"],
+    "Resource": "arn:aws:dynamodb:us-east-1:123456789012:table/ports"
+  }]
+}
+```
+:::
+
+::: {.bonapractica .fragment title="Mínim privilegi"}
+Doneu només les accions i els recursos necessaris. `"Action": "*"` amb `"Resource": "*"` és l'equivalent de fer-ho tot com a root.
+:::
+
+## Rols en acció
+
+-   Una Lambda no té claus: s'executa amb un **rol d'execució** i el seu codi rep **credencials temporals** automàticament.
+-   Una EC2 igual: se li assigna un **perfil d'instància** (*instance profile*). Mai feu `aws configure` amb les vostres claus dins d'un servidor.
+-   Les credencials temporals **caduquen** soles: si es filtren, el dany dura poc.
+
+::: {.errorcomu .fragment title="Claus d'accés a GitHub"}
+Claus d'IAM escrites al codi i pujades a un repositori públic. Hi ha robots que rastregen GitHub i les fan servir en **minuts** (normalment per minar criptomonedes al vostre compte).
+:::
+
+::: {.concepte .fragment title="Al Learner Lab"}
+No podeu crear usuaris ni rols. Ja teniu creat el rol **`LabRole`** per a qualsevol servei (Lambda, CodeBuild, CloudFormation...) i el perfil **`LabInstanceProfile`** per a les EC2.
+:::
+
+# Xarxa: VPC
+
+## Què és una VPC
+
+-   La vostra **xarxa privada virtual** dins d'una regió, amb un rang CIDR (p. ex. `10.0.0.0/16`).
+-   Es divideix en **subxarxes**, i **cada subxarxa és dins d'una sola AZ**.
+-   Cada subxarxa té una **taula de rutes**. El que fa que una subxarxa sigui pública o privada és **la seva ruta per defecte**, no el nom.
+-   Cada compte té una **VPC per defecte** a cada regió, amb totes les subxarxes públiques. És còmoda per provar, però no és el que voldríeu per a producció.
+
+## Una VPC típica en dues AZ
+
+![](figures/01/vpc.svg){fig-align="center" width="68%" fig-alt="VPC 10.0.0.0/16 amb una subxarxa pública i una de privada a cada AZ, un Internet Gateway, un balancejador a les públiques, un NAT Gateway, instàncies de l'aplicació a les privades i RDS amb una rèplica Multi-AZ."}
+
+## Pública o privada
+
+::: nonincremental
+|  | Subxarxa pública | Subxarxa privada |
+|:---|:---|:---|
+| Ruta `0.0.0.0/0` | cap a l'**Internet Gateway** | cap a un **NAT Gateway**, o cap ruta |
+| IP pública | Sí, si la demaneu | No |
+| Què hi poseu | Balancejadors, NAT, bastions | Aplicacions, bases de dades, memòries cau |
+:::
+
+-   **Internet Gateway**: la porta d'entrada i sortida entre la VPC i Internet.
+-   **NAT Gateway**: deixa **sortir** les subxarxes privades (actualitzacions, APIs externes), però ningú de fora hi pot **entrar**. Es paga per hora i per GB: vigileu el pressupost.
+-   **VPC endpoints**: arribar a S3, DynamoDB, Secrets Manager... **sense passar per Internet**. Ho fareu a la pràctica 2.
+
+## Security groups i NACL
+
+::: nonincremental
+|  | Security group (SG) | Network ACL |
+|:---|:---|:---|
+| S'aplica a | La interfície de xarxa (EC2, RDS, Lambda en VPC...) | Tota una subxarxa |
+| Estat | **Amb estat**: si entra la petició, la resposta surt sola | **Sense estat**: cal permetre l'anada i la tornada |
+| Regles | Només `Allow` | `Allow` i `Deny`, numerades i en ordre |
+| Per defecte | Entrada denegada, sortida permesa | Tot permès |
+:::
+
+-   El més potent dels SG: l'origen d'una regla pot ser **un altre SG**. "Port 5432 des de `sg-app`" vol dir "des de qualsevol cosa que porti `sg-app`", tingui la IP que tingui.
+
+::: {.bonapractica .fragment title="Encadenar SG"}
+`sg-alb` accepta 443 d'Internet → `sg-app` accepta 8080 **només de** `sg-alb` → `sg-db` accepta 5432 **només de** `sg-app`. Cada capa només parla amb la del costat.
+:::
+
+::: {.reflexio .fragment}
+Per què obrir el port 22 a `0.0.0.0/0` és mala idea, encara que tingueu autenticació per clau (unitat 4)? Quines alternatives hi ha per entrar a una EC2 privada?
+:::
+
+# Còmput
+
+## EC2, que ja coneixeu
+
+-   Una màquina virtual = **AMI** (imatge) + **tipus d'instància** (`t3.micro`...) + disc **EBS** + **security group** + parell de claus.
+-   **Auto Scaling Group**: manté sempre *N* instàncies sanes i n'afegeix o en treu segons la càrrega.
+-   Formes de pagar: **sota demanda**; **Savings Plans** i reserves (compromís d'1-3 anys, més barat); **Spot** (capacitat sobrant molt més barata, però AWS us la pot reclamar amb dos minuts d'avís).
+
+## Balancejadors de càrrega (ELB)
+
+-   **Application Load Balancer** (capa 7, HTTP/HTTPS): regles per camí o per nom de host. Webs i microserveis.
+-   **Network Load Balancer** (capa 4, TCP/UDP): molt rendiment i IP estàtiques.
+-   Fan **health checks** i només envien trànsit a les destinacions sanes.
+-   Terminen TLS amb certificats gratuïts d'**ACM**.
+
+::: {.exemple .fragment}
+Un ALB amb dues regles: `/api/*` → grup d'instàncies de l'API; `/*` → grup del frontend. Un Auto Scaling Group darrere de cada grup.
+:::
+
+## Elastic Beanstalk
+
+-   **PaaS**: pugeu el codi (Node.js, Python, Java, Docker...) i Beanstalk crea **per vosaltres** les EC2, l'Auto Scaling Group, l'ALB, els SG i les alarmes.
+-   Vosaltres trieu la plataforma i els paràmetres. Ell desplega les versions noves de mica en mica (*rolling*) i pot tornar enrere.
+-   Ideal per començar. Quan l'arquitectura creix, sovint es passa a infraestructura com a codi explícita.
+
+::: {.concepte .fragment title="Al Learner Lab"}
+En crear l'entorn, poseu **`LabRole`** com a rol de servei i **`LabInstanceProfile`** com a perfil d'instància. Només es permeten instàncies petites (fins a `large`).
+:::
+
+## Lambda: *serverless*
+
+-   Pugeu una **funció**. AWS l'executa quan arriba un **esdeveniment**: una petició HTTP, un fitxer nou a S3, un missatge a una cua, un horari...
+-   Pagueu per **nombre d'invocacions i durada** (ms × memòria). Sense trànsit, el cost és pràcticament zero.
+-   Límits: **15 minuts** per execució com a màxim, fins a 10 GB de memòria, **sense estat** entre invocacions, i *cold start* la primera vegada.
+
+::: fragment
+``` python
+# lambda_function.py — runtime Python 3.14
+import json
+
+def lambda_handler(event, context):
+    return {"statusCode": 200, "body": json.dumps({"hola": "AMSA"})}
+```
+:::
+
+## Quin còmput faig servir?
+
+::: nonincremental
+|  | EC2 | Elastic Beanstalk | Contenidors (ECS/Fargate) | Lambda |
+|:---|:---|:---|:---|:---|
+| **Control** | Total | Mitjà | Alt (la imatge és vostra) | Només el codi |
+| **Què gestioneu** | OS, *patching*, *scaling* | *Environment configuration* | *Container images*, *task definitions* | Res d'infraestructura, només el *code* |
+| **Escala** | *Auto Scaling Group* | Automàtica (*Auto Scaling Group*) | Automàtica (*Service Auto Scaling*) | Automàtica, per *request* (*concurrency*) |
+| **Cost sense trànsit** | Continua pagant | Continua pagant | Continua pagant (o zero amb 0 tasques) | ≈ 0 |
+| **Ideal per a** | *Legacy software*, control fi | Webs clàssiques ràpides | *Long-running services*, el que heu fet a la unitat 5 | APIs i tasques curtes (*event-driven*) |
+:::
+
+# Dades
+
+## S3: emmagatzematge d'objectes
+
+-   **Objectes** (fitxers + metadades) dins de **buckets**. No és un disc: no es munta, s'hi accedeix per API/HTTPS.
+-   El nom del bucket és **únic a tot el món**. Dissenyat per a una durabilitat d'onze nous (99,999999999 %).
+-   **Block Public Access** actiu per defecte. L'accés es dona amb polítiques de bucket i d'IAM.
+-   **Classes d'emmagatzematge** (Standard, Intelligent-Tiering, Standard-IA, Glacier...) i regles de **cicle de vida** per abaratir dades velles.
+-   Pot servir una **web estàtica**: millor darrere de CloudFront, amb el bucket privat.
+
+::: fragment
+``` bash
+aws s3 mb s3://amsa-ramon-proves-123
+aws s3 cp informe.pdf s3://amsa-ramon-proves-123/
+aws s3 presign s3://amsa-ramon-proves-123/informe.pdf --expires-in 300   # enllaç temporal
+```
+:::
+
+## Bases de dades relacionals: RDS
+
+-   PostgreSQL, MySQL, MariaDB, SQL Server, Oracle i **Aurora**. AWS s'encarrega de la instal·lació, el *patching*, els *backups* i el *failover*.
+-   **Multi-AZ**: una *standby replica* síncrona en una altra AZ; si cau la *primary*, el nom DNS (*endpoint*) apunta a la *standby*.
+-   ***Read replicas*** per fer *scaling* de les lectures.
+-   Sempre en ***private subnets***, amb `PubliclyAccessible: false` i un *security group* que només admet l'aplicació.
+-   La contrasenya (*credentials*), a **Secrets Manager**, no al codi.
+
+## DynamoDB i memòria cau
+
+-   **DynamoDB**: NoSQL clau-valor i documents, totalment gestionat, latència de mil·lisegons a qualsevol escala.
+-   Es dissenya **a partir de les consultes**: clau de partició (i opcionalment d'ordenació). `GetItem` i `Query` són barats; `Scan` llegeix **tota** la taula.
+-   Mode **sota demanda** (pagueu per petició) o **provisionat**.
+-   **ElastiCache** amb **Valkey** (bifurcació oberta de Redis): sessions, comptadors, rànquings, resultats cars de calcular. Sempre en privat.
+
+::: fragment
+|  | RDS | DynamoDB |
+|:---|:---|:---|
+| Model | Taules, SQL, JOIN, transaccions | Ítems per clau, accés per clau |
+| Esquema | Rígid | Flexible (només la clau és fixa) |
+| Escala | Vertical i rèpliques | Horitzontal, transparent |
+| Xarxa | Dins d'una VPC | Servei públic regional (amb IAM), o per VPC endpoint |
+| Cost en repòs | Hores d'instància | ≈ 0 en mode sota demanda |
+:::
+
+# Les peces de les pràctiques
+
+## CloudFront, API Gateway, Cognito i companyia
+
+::: nonincremental
+| Servei | Què fa | Què en farem |
+|:---|:---|:---|
+| **CloudFront** | CDN: memòria cau a l'edge, HTTPS, protecció | Servir la SPA des d'un bucket S3 **privat** |
+| **API Gateway** | Porta d'entrada a les APIs: rutes, autorització, límits de peticions, CORS | Publicar les Lambdas com a API REST |
+| **Cognito** | Registre i inici de sessió d'usuaris; emet **tokens JWT** (OIDC) | Protegir l'API i tenir rols (grup `admins`) |
+| **Secrets Manager** | Guarda i rota secrets | La contrasenya d'RDS |
+| **CloudFormation** | Infraestructura com a codi | Crear **tota** la infraestructura de la pràctica 2 |
+| **CodePipeline + CodeBuild** | Integració i desplegament continus | De `git push` a producció sense tocar la consola |
+:::
+
+## CloudFormation en un minut
+
+``` yaml
+AWSTemplateFormatVersion: "2010-09-09"
+Parameters:
+  Projecte: { Type: String }
+Resources:
+  Fitxers:                                   # identificador lògic
+    Type: AWS::S3::Bucket                    # tipus de recurs
+    Properties:
+      BucketName: !Sub "${Projecte}-fitxers-${AWS::AccountId}"
+Outputs:
+  NomBucket:
+    Value: !Ref Fitxers                       # !Ref, !GetAtt, !Sub: referències entre recursos
+```
+
+-   Una **plantilla** desplegada és una **pila** (*stack*). CloudFormation calcula l'ordre a partir de les referències.
+-   Si canvieu la plantilla, la pila s'**actualitza**; si falla, torna enrere sola (*rollback*).
+-   **Esborrar la pila esborra tots els seus recursos**: perfecte per no oblidar-se res encès.
+
+# Costos i bones pràctiques
+
+## No esgotar el pressupost
+
+-   Tot es paga per ús: el que deixeu engegat **continua costant**. Els clàssics: EC2, **NAT Gateway**, **RDS**, balancejadors, IP elàstiques sense fer servir.
+-   Al Learner Lab teniu un **pressupost tancat**: si l'esgoteu, perdeu l'accés i la feina.
+-   Eines: **AWS Pricing Calculator** (abans), **Budgets** i alertes, **Cost Explorer** i etiquetes (després).
+
+::: {.bonapractica .fragment title="En acabar cada sessió"}
+Atureu el que no feu servir (EC2, RDS) o esborreu la pila de CloudFormation. Amb infraestructura com a codi, tornar-ho a crear és una sola ordre.
+:::
+
+## AWS Well-Architected, en una taula
+
+::: nonincremental
+| Pilar | Pregunta clau | Exemple |
+|:---|:---|:---|
+| **Excel·lència operativa** | Com despleguem i observem? | IaC, CI/CD, logs a CloudWatch |
+| **Seguretat** | Qui pot fer què, i com ho protegim? | Mínim privilegi, xifrat, subxarxes privades |
+| **Fiabilitat** | Què passa si alguna cosa falla? | Multi-AZ, health checks, còpies |
+| **Eficiència de rendiment** | Fem servir el recurs adequat? | Lambda per a trànsit irregular, memòria cau |
+| **Optimització de costos** | Paguem només el que fem servir? | Aturar recursos, mida correcta, Spot |
+| **Sostenibilitat** | Minimitzem l'impacte? | Menys recursos ociosos, regions eficients |
+:::
+
+## Resum
+
+::: {.resum}
+-   **Regió** ⊃ **AZ** ⊃ centres de dades. Dissenyeu per a la caiguda d'una AZ. A Espanya: `eu-south-2`, tres AZ a l'Aragó.
+-   **IAM**: tot denegat per defecte; polítiques amb mínim privilegi; **rols** amb credencials temporals, mai claus al codi.
+-   **VPC**: el que fa privada una subxarxa és la ruta. Bases de dades i memòries cau, sempre en privat. **SG encadenats**.
+-   **Còmput**: EC2 (control) → Beanstalk (comoditat) → Lambda (només codi). **Dades**: S3 (objectes), RDS (relacional), DynamoDB (clau-valor), Valkey (memòria cau).
+-   **CloudFormation**: la infraestructura també és codi, i esborrar la pila ho esborra tot.
+:::
+
+## Exercici: dissenyeu-ho vosaltres
+
+::: {.exercici title="Una web d'inscripcions a un congrés"}
+Els assistents s'inscriuen des d'una web (React), paguen fora d'AWS, i els organitzadors consulten un llistat. Hi ha pics molt forts el dia que s'obren les inscripcions i gairebé zero trànsit la resta de l'any. Les dades personals no poden sortir de la UE.
+
+Quines peces d'AWS feu servir? En quina regió? Què és públic i què és privat?
+:::
+
+::: {.solucio .fragment}
+-   Regió **`eu-south-2`** (o una altra de la UE) pel RGPD.
+-   Web estàtica a **S3 privat + CloudFront**.
+-   **API Gateway + Lambda**: escala sola en el pic i costa ≈ 0 la resta de l'any.
+-   Dades a **DynamoDB** sota demanda (o RDS en subxarxes privades si cal SQL).
+-   **Cognito** per als organitzadors (grup `organitzadors`). Tot descrit amb **CloudFormation**.
+:::
+
+## Per saber-ne més
+
+::: {.lectures}
+-   [AWS Global Infrastructure](https://aws.amazon.com/about-aws/global-infrastructure/): mapa de regions, AZ i punts de presència.
+-   [AWS a Espanya](https://aws.amazon.com/local/spain/): la regió `eu-south-2`.
+-   [AWS European Sovereign Cloud](https://aws.amazon.com/blogs/aws/opening-the-aws-european-sovereign-cloud/): un núvol d'AWS separat física i lògicament, amb tota la infraestructura i l'operació dins de la UE (primera regió a Brandenburg, Alemanya), per a dades amb requisits de sobirania.
+-   [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html).
+-   [Model de responsabilitat compartida](https://aws.amazon.com/compliance/shared-responsibility-model/).
+-   [Guia de l'usuari de CloudFormation](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html).
+-   [Documentació de boto3](https://docs.aws.amazon.com/boto3/latest/): l'SDK d'AWS per a Python que fareu servir a les Lambdas.
+-   [Ofertes de feina a AWS](https://atoz.amazon/en-us/jobs/teams/amazon-web-services?cmpid=OA_OTAW403019B#jobs-search): què es demana per treballar en aquest món.
+:::
