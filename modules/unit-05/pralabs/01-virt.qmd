@@ -317,3 +317,242 @@ Per mesurar el temps de reconstrucció de cada versió: `echo "Canvi" > message.
 L'entorn virtual serveix per aïllar les dependències d'un projecte de les dels altres projectes i del sistema. Dins del contenidor ja hi ha aquest aïllament: només hi ha una aplicació. A més, el `.venv` del host està lligat al Python del host (3.9 a Amazon Linux 2023), no al de la imatge, i no funcionaria a dins.
 :::
 
+
+
+## 8. Compartir dades amb el host
+
+Fins ara, qualsevol canvi a `message.txt` obligava a reconstruir la imatge. Les dades que canvien no haurien de formar part de la imatge.
+
+### 8.1. Llegir fitxers del host (*bind mount*)
+
+``` bash
+echo "Missatge sense reconstruir" > ~/lab-docker/py/nou.txt
+docker run --rm -v ~/lab-docker/py/nou.txt:/app/message.txt:ro pyapp:v4
+```
+
+`-v origen:destí:ro` munta el fitxer del host dins del contenidor, només de lectura.
+
+### 8.2. Escriure fitxers al host
+
+``` bash
+mkdir -p ~/lab-docker/sortida && cd ~/lab-docker/sortida
+cat > hola2.py <<'EOF'
+with open("sortida.txt", "w") as f:
+    f.write("Hola món!\n")
+EOF
+
+docker run --rm -v "$PWD":/app python:3.13-slim python /app/hola2.py
+ls -l
+```
+
+On és `sortida.txt`? Proveu ara:
+
+``` bash
+docker run --rm -v "$PWD":/app -w /app python:3.13-slim python hola2.py
+ls -l
+docker run --rm -v "$PWD":/app -w /app --user "$(id -u):$(id -g)" python:3.13-slim python hola2.py
+ls -l
+```
+
+### 8.3. Volums gestionats per Docker
+
+``` bash
+docker volume create dades
+docker run --rm -v dades:/dades debian:trixie-slim sh -c 'date >> /dades/log.txt'
+docker run --rm -v dades:/dades debian:trixie-slim sh -c 'date >> /dades/log.txt'
+docker run --rm -v dades:/dades debian:trixie-slim cat /dades/log.txt
+docker volume inspect dades
+```
+
+**Pregunta.** Per què el primer `docker run` del pas 8.2 no ha deixat `sortida.txt` al vostre directori? On s'ha escrit?
+
+**Pregunta.** De qui és `sortida.txt` amb i sense `--user`? Per què?
+
+**Pregunta** Quina diferència hi ha entre un *bind mount* i un volum? Quan faríeu servir cadascun?
+
+::: {.callout-tip collapse="true" title="Respostes"}
+L'script obre `sortida.txt` amb un camí **relatiu**, que depèn del directori de treball del procés. Sense `-w`, el directori de treball de `python:3.13-slim` és `/`, i el fitxer s'ha escrit a `/sortida.txt` de la capa d'escriptura del contenidor, que s'ha esborrat amb `--rm`. Amb `-w /app`, el directori de treball és el directori muntat.
+
+Sense `--user`, el fitxer és de **root**: el procés s'executa com a UID 0 i, sense espai de noms d'usuari, és l'UID 0 al host. Amb `--user`, és del vostre UID. *Root dins és root fora.*
+
+Un *bind mount* munta un camí concret del host: va bé per a desenvolupament o per passar fitxers de configuració, però depèn de l'estructura de directoris del host i dels seus permisos. Un **volum** el gestiona Docker (`/var/lib/docker/volumes/<nom>/_data`), sobreviu als contenidors i no depèn de cap camí del host: és el que s'ha de fer servir per a les dades persistents d'un servei, com una base de dades.
+:::
+
+## 9. Xarxa i ports
+
+``` bash
+mkdir -p ~/lab-docker/web && cd ~/lab-docker/web
+echo "<h1>Hola des d'un contenidor</h1>" > index.html
+cat > Dockerfile <<'EOF'
+FROM python:3.13-slim
+WORKDIR /srv
+COPY index.html .
+USER nobody
+EXPOSE 8080
+CMD ["python", "-m", "http.server", "8080"]
+EOF
+docker build -t web .
+```
+
+**Sense publicar el port**
+
+``` bash
+docker run -d --name web web
+curl localhost:8080                                   # ?
+IP=$(docker inspect -f '{{.NetworkSettings.IPAddress}}' web)
+echo $IP && curl $IP:8080                             # ?
+docker rm -f web
+```
+
+**Publicant el port**
+
+``` bash
+docker run -d --name web -p 8080:8080 web
+docker port web
+curl localhost:8080
+```
+
+Obriu `http://<IP pública de l'EC2>:8080` al navegador (cal la regla del *security group* del pas 0).
+
+**Només per a la mateixa màquina**
+
+``` bash
+docker rm -f web
+docker run -d --name web -p 127.0.0.1:8080:8080 web
+curl localhost:8080                                   # funciona
+```
+
+Proveu ara el navegador. Per acabar, mesureu `time docker stop web` i després afegiu `STOPSIGNAL SIGINT` al Dockerfile, reconstruïu i torneu-ho a mesurar.
+
+**Pregunta.** Per què `curl localhost:8080` no funciona sense `-p`, però sí que funciona `curl $IP:8080`?
+
+**Pregunta.** `EXPOSE 8080` obre el port? Per a què serveix?
+
+**Pregunta.** Per què `-p 127.0.0.1:8080:8080` no es veu des del navegador?
+
+**Pregunta.** Per què `STOPSIGNAL SIGINT` fa que `docker stop` sigui immediat?
+
+::: {.callout-tip collapse="true" title="Respostes"}
+El contenidor té el seu **espai de noms de xarxa**: el seu port 8080 no és el 8080 del host. Té una IP pròpia (`172.17.0.x`) a la xarxa interna de Docker, accessible des del host però no des de fora. `-p 8080:8080` fa que Docker redirigeixi el port 8080 del host cap al del contenidor.
+
+No: només **documenta** que l'aplicació escolta al 8080. Fa que `docker run -P` (majúscula) publiqui els ports exposats a ports aleatoris del host, i serveix d'informació per a qui fa servir la imatge.
+
+Per defecte, `-p 8080:8080` escolta a **totes** les interfícies del host (`0.0.0.0`). Amb `127.0.0.1:` només escolta a la interfície local. És la manera correcta de publicar un servei que només ha de ser accessible des de la mateixa màquina, com una base de dades. Compte: les regles que Docker afegeix per publicar ports passen per davant del tallafoc del host (`iptables`/`nftables`). A EC2, el *security group* continua filtrant, perquè és fora de la màquina.
+
+Python és el PID 1 i no té cap gestor de `SIGTERM`, així que el nucli l'ignora i Docker l'acaba matant als 10 s. En canvi, Python **sí** que té un gestor de `SIGINT` (és el que genera `KeyboardInterrupt`, com amb Ctrl+C), i `http.server` s'atura netament. `STOPSIGNAL` diu a Docker quin senyal ha d'enviar en un `docker stop`.
+:::
+
+## 10. Multistage amb Python
+
+``` bash
+cd ~/lab-docker/py
+```
+
+Creeu `Dockerfile.multi`:
+
+``` dockerfile
+FROM python:3.13 AS build
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+FROM python:3.13-slim
+WORKDIR /app
+COPY --from=build /install /usr/local
+COPY . .
+USER nobody
+CMD ["python", "main.py"]
+```
+
+``` bash
+docker build -t pyapp:multi -f Dockerfile.multi .
+docker image ls pyapp
+```
+
+**Pregunta.** Compareu `pyapp:multi` amb `pyapp:v1` i amb `pyapp:v4`. D'on surt realment l'estalvi de mida? En aquest projecte, val la pena el multistage?
+
+::: {.callout-tip collapse="true" title="Resposta"}
+`pyapp:multi` ocupa gairebé el mateix que `pyapp:v4`: l'estalvi respecte de la v1 ve de **canviar la imatge base** per `slim`, no del multistage. Aquí no aporta res, perquè `pyfiglet` és Python pur i no cal compilar res. El multistage val la pena quan l'etapa de construcció necessita eines que l'execució no: un compilador per a un binari (C, Go), o `gcc` i capçaleres per compilar alguna dependència de Python.
+:::
+
+## 11. Publicar la imatge en un registre
+
+### Opció A: Amazon ECR
+
+Cal que la instància tingui un rol amb permisos d'ECR (al laboratori d'AWS Academy, `LabInstanceProfile`).
+
+``` bash
+REGION=us-east-1
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+REGISTRY=$ACCOUNT.dkr.ecr.$REGION.amazonaws.com
+
+aws ecr create-repository --repository-name amsa-lab --region $REGION
+aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin $REGISTRY
+
+docker tag pyapp:v4 $REGISTRY/amsa-lab:v4
+docker push $REGISTRY/amsa-lab:v4
+aws ecr describe-images --repository-name amsa-lab --region $REGION
+```
+
+### Opció B: Docker Hub
+
+``` bash
+docker login                                   # amb el vostre usuari de Docker Hub
+docker tag pyapp:v4 <usuari>/amsa-lab:v4
+docker push <usuari>/amsa-lab:v4
+```
+
+### Etiquetes i digests
+
+``` bash
+docker image ls --digests | grep amsa-lab
+docker image inspect -f '{{.RepoDigests}}' <nom-que-heu-pujat>
+docker rmi <nom-que-heu-pujat>
+docker run --rm <registre>/amsa-lab@sha256:<digest>
+```
+
+**Pregunta.** Què ha fet `docker tag`? Ha copiat la imatge?
+
+**Pregunta.** Torneu a fer el `push`. Què diu per a cada capa? Per què?
+
+**Pregunta.** Per què, a producció, és millor desplegar per *digest* que per etiqueta?
+
+::: {.callout-tip collapse="true" title="Respostes"}
+No: només ha afegit un segon nom a la mateixa imatge (mireu que tenen el mateix `IMAGE ID`). El nom complet d'una imatge inclou el registre; sense registre, Docker suposa `docker.io`.
+
+`Layer already exists`: les capes s'identifiquen pel *digest* del seu contingut, i el registre ja les té.
+
+L'etiqueta és un nom **mòbil**: el propietari la pot apuntar a una altra imatge quan vulgui. El *digest* és el hash del contingut: sempre és exactament la mateixa imatge, i qualsevol canvi seria un *digest* diferent.
+:::
+
+## 12. Neteja
+
+``` bash
+docker system df                     # quant ocupa tot plegat
+docker ps -a                         # contenidors que queden
+docker rm -f $(docker ps -aq)        # esborra tots els contenidors
+docker image prune -a                # esborra les imatges que no fa servir cap contenidor
+docker volume rm dades
+docker system df
+```
+
+Si heu creat el repositori d'ECR i no el necessiteu més: `aws ecr delete-repository --repository-name amsa-lab --force --region $REGION`.
+
+## Resum d'ordres
+
+| Ordre | Què fa |
+|:--|:--|
+| `docker run [--rm] [-it] [-d] [--name n] imatge [ordre]` | Crea i engega un contenidor |
+| `docker ps [-a]` | Llista contenidors (en marxa / tots) |
+| `docker logs [-f] c` | Mostra la sortida del contenidor |
+| `docker exec -it c bash` | Executa un procés nou dins d'un contenidor en marxa |
+| `docker stop c` / `docker start -ai c` / `docker rm c` | Atura / torna a engegar / esborra |
+| `docker build -t nom[:etiqueta] [-f fitxer] .` | Construeix una imatge |
+| `docker image ls [--digests]` / `docker history img` | Llista imatges / capes d'una imatge |
+| `-v origen:destí[:ro]` / `-v volum:destí` | *Bind mount* / volum |
+| `-p [ip:]port_host:port_contenidor` | Publica un port |
+| `-w dir` / `--user uid:gid` / `--init` | Directori de treball / usuari / PID 1 petit |
+| `docker tag` / `docker push` / `docker pull` | Posa nom / puja / descarrega d'un registre |
+| `docker system df` / `docker system prune` | Espai ocupat / neteja |
+
+
