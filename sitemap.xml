@@ -2,150 +2,154 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-01-fonaments/index.html</loc>
-    <lastmod>2026-12-15T09:18:58.446Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.326Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-01-fonaments/pralab/01-aws-introduction.html</loc>
-    <lastmod>2026-12-15T09:18:58.446Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.326Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-01-fonaments/pralab/02-aws-wordpress.html</loc>
-    <lastmod>2026-12-15T09:18:58.447Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.326Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-01-fonaments/activities/01-qemu.html</loc>
-    <lastmod>2026-12-15T09:18:58.446Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.326Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-03-storage/theory/01-raids.html</loc>
-    <lastmod>2026-12-15T09:18:58.667Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.595Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-03-storage/pralabs/02-lvm.html</loc>
-    <lastmod>2026-12-15T09:18:58.666Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.594Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-04/theory/01-auth.html</loc>
-    <lastmod>2026-12-15T09:18:58.718Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.660Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-04/pralabs/01-auth.html</loc>
-    <lastmod>2026-12-15T09:18:58.718Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.660Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-05/theory/03-virt.html</loc>
-    <lastmod>2026-12-15T09:18:58.719Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.661Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-05/theory/01-virt.html</loc>
-    <lastmod>2026-12-15T09:18:58.719Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/modules/unit-05/pralabs/01-virt.html</loc>
-    <lastmod>2026-12-15T09:18:58.719Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/theory/01-arrancada.html</loc>
-    <lastmod>2026-12-15T09:18:58.504Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/activities/01-systemd.html</loc>
-    <lastmod>2026-12-15T09:18:58.504Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/pralabs/03_arrencada.html</loc>
-    <lastmod>2026-12-15T09:18:58.504Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/pralabs/04_arrencada.html</loc>
-    <lastmod>2026-12-15T09:18:58.504Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/index.html</loc>
-    <lastmod>2026-12-15T09:18:58.446Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/course-info/contributions/contribute.html</loc>
-    <lastmod>2026-12-15T09:18:58.434Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/exams/practics/practic1/s1/enu.html</loc>
-    <lastmod>2026-12-15T09:18:58.446Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/exams/practics/practic1/s2/enu.html</loc>
-    <lastmod>2026-12-15T09:18:58.446Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/exams/practics/practic1/s1/sol.html</loc>
-    <lastmod>2026-12-15T09:18:58.446Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/exams/practics/practic1/s3/enu.html</loc>
-    <lastmod>2026-12-15T09:18:58.446Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/course-info/presentation-slides.html</loc>
-    <lastmod>2026-12-15T09:18:58.444Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/pralabs/01_arrencada.html</loc>
-    <lastmod>2026-12-15T09:18:58.504Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/pralabs/02_arrencada.html</loc>
-    <lastmod>2026-12-15T09:18:58.504Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/pralabs/05_arrencada.html</loc>
-    <lastmod>2026-12-15T09:18:58.504Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/theory/02-arrancada.html</loc>
-    <lastmod>2026-12-15T09:18:58.505Z</lastmod>
-  </url>
-  <url>
-    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/theory/03-arrancada.html</loc>
-    <lastmod>2026-12-15T09:18:58.505Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.660Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-05/pralabs/02-virt.html</loc>
-    <lastmod>2026-12-15T09:18:58.719Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.660Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/theory/03-arrancada.html</loc>
+    <lastmod>2026-12-16T04:05:40.392Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/theory/02-arrancada.html</loc>
+    <lastmod>2026-12-16T04:05:40.392Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/pralabs/05_arrencada.html</loc>
+    <lastmod>2026-12-16T04:05:40.391Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/pralabs/02_arrencada.html</loc>
+    <lastmod>2026-12-16T04:05:40.391Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/pralabs/01_arrencada.html</loc>
+    <lastmod>2026-12-16T04:05:40.391Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/course-info/presentation-slides.html</loc>
+    <lastmod>2026-12-16T04:05:40.324Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/exams/practics/practic1/s3/enu.html</loc>
+    <lastmod>2026-12-16T04:05:40.326Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/exams/practics/practic1/s1/sol.html</loc>
+    <lastmod>2026-12-16T04:05:40.326Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/exams/practics/practic1/s2/enu.html</loc>
+    <lastmod>2026-12-16T04:05:40.326Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/exams/practics/practic1/s1/enu.html</loc>
+    <lastmod>2026-12-16T04:05:40.326Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/course-info/contributions/contribute.html</loc>
+    <lastmod>2026-12-16T04:05:40.311Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/index.html</loc>
+    <lastmod>2026-12-16T04:05:40.326Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/pralabs/04_arrencada.html</loc>
+    <lastmod>2026-12-16T04:05:40.391Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/pralabs/03_arrencada.html</loc>
+    <lastmod>2026-12-16T04:05:40.391Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/activities/01-systemd.html</loc>
+    <lastmod>2026-12-16T04:05:40.391Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/modules/unit-02-arrancada/theory/01-arrancada.html</loc>
+    <lastmod>2026-12-16T04:05:40.391Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/modules/unit-05/pralabs/01-virt.html</loc>
+    <lastmod>2026-12-16T04:05:40.660Z</lastmod>
+  </url>
+  <url>
+    <loc>https://igualada.amsa.udl.cat/modules/unit-05/activities/exercicis02.html</loc>
+    <lastmod>2026-12-16T04:05:40.660Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-05/theory/04-virt.html</loc>
-    <lastmod>2026-12-15T09:18:58.719Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.661Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-05/theory/02-virt.html</loc>
-    <lastmod>2026-12-15T09:18:58.719Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.661Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-04/activities/01-auth.html</loc>
-    <lastmod>2026-12-15T09:18:58.718Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.660Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-04/theory/02-auth.html</loc>
-    <lastmod>2026-12-15T09:18:58.719Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.660Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-03-storage/activities/02-lvm.html</loc>
-    <lastmod>2026-12-15T09:18:58.666Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.594Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-03-storage/theory/02-lvm.html</loc>
-    <lastmod>2026-12-15T09:18:58.667Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.595Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-01-fonaments/activities/01-fonaments.html</loc>
-    <lastmod>2026-12-15T09:18:58.446Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.326Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-01-fonaments/pralab/01-qemu.html</loc>
-    <lastmod>2026-12-15T09:18:58.447Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.326Z</lastmod>
   </url>
   <url>
     <loc>https://igualada.amsa.udl.cat/modules/unit-01-fonaments/theory/01-fonaments.html</loc>
-    <lastmod>2026-12-15T09:18:58.458Z</lastmod>
+    <lastmod>2026-12-16T04:05:40.341Z</lastmod>
   </url>
 </urlset>
