@@ -768,6 +768,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#la-primera-imatge" id="toc-la-primera-imatge" class="nav-link" data-scroll-target="#la-primera-imatge">5. La primera imatge</a></li>
   <li><a href="#copiar-fitxers-i-la-memòria-cau-de-capes" id="toc-copiar-fitxers-i-la-memòria-cau-de-capes" class="nav-link" data-scroll-target="#copiar-fitxers-i-la-memòria-cau-de-capes">6. Copiar fitxers i la memòria cau de capes</a></li>
   <li><a href="#una-aplicació-python" id="toc-una-aplicació-python" class="nav-link" data-scroll-target="#una-aplicació-python">7. Una aplicació Python</a></li>
+  <li><a href="#compartir-dades-amb-el-host" id="toc-compartir-dades-amb-el-host" class="nav-link" data-scroll-target="#compartir-dades-amb-el-host">8. Compartir dades amb el host</a>
+  <ul class="collapse">
+  <li><a href="#llegir-fitxers-del-host-bind-mount" id="toc-llegir-fitxers-del-host-bind-mount" class="nav-link" data-scroll-target="#llegir-fitxers-del-host-bind-mount">8.1. Llegir fitxers del host (<em>bind mount</em>)</a></li>
+  <li><a href="#escriure-fitxers-al-host" id="toc-escriure-fitxers-al-host" class="nav-link" data-scroll-target="#escriure-fitxers-al-host">8.2. Escriure fitxers al host</a></li>
+  <li><a href="#volums-gestionats-per-docker" id="toc-volums-gestionats-per-docker" class="nav-link" data-scroll-target="#volums-gestionats-per-docker">8.3. Volums gestionats per Docker</a></li>
+  </ul></li>
+  <li><a href="#xarxa-i-ports" id="toc-xarxa-i-ports" class="nav-link" data-scroll-target="#xarxa-i-ports">9. Xarxa i ports</a></li>
+  <li><a href="#multistage-amb-python" id="toc-multistage-amb-python" class="nav-link" data-scroll-target="#multistage-amb-python">10. Multistage amb Python</a></li>
+  <li><a href="#publicar-la-imatge-en-un-registre" id="toc-publicar-la-imatge-en-un-registre" class="nav-link" data-scroll-target="#publicar-la-imatge-en-un-registre">11. Publicar la imatge en un registre</a>
+  <ul class="collapse">
+  <li><a href="#opció-a-amazon-ecr" id="toc-opció-a-amazon-ecr" class="nav-link" data-scroll-target="#opció-a-amazon-ecr">Opció A: Amazon ECR</a></li>
+  <li><a href="#opció-b-docker-hub" id="toc-opció-b-docker-hub" class="nav-link" data-scroll-target="#opció-b-docker-hub">Opció B: Docker Hub</a></li>
+  <li><a href="#etiquetes-i-digests" id="toc-etiquetes-i-digests" class="nav-link" data-scroll-target="#etiquetes-i-digests">Etiquetes i digests</a></li>
+  </ul></li>
+  <li><a href="#neteja" id="toc-neteja" class="nav-link" data-scroll-target="#neteja">12. Neteja</a></li>
+  <li><a href="#resum-dordres" id="toc-resum-dordres" class="nav-link" data-scroll-target="#resum-dordres">Resum d’ordres</a></li>
   </ul>
 </nav>
     </div>
@@ -1079,6 +1095,275 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
+</section>
+<section id="compartir-dades-amb-el-host" class="level2">
+<h2 class="anchored" data-anchor-id="compartir-dades-amb-el-host">8. Compartir dades amb el host</h2>
+<p>Fins ara, qualsevol canvi a <code>message.txt</code> obligava a reconstruir la imatge. Les dades que canvien no haurien de formar part de la imatge.</p>
+<section id="llegir-fitxers-del-host-bind-mount" class="level3">
+<h3 class="anchored" data-anchor-id="llegir-fitxers-del-host-bind-mount">8.1. Llegir fitxers del host (<em>bind mount</em>)</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb30"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"Missatge sense reconstruir"</span> <span class="op">&gt;</span> ~/lab-docker/py/nou.txt</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-v</span> ~/lab-docker/py/nou.txt:/app/message.txt:ro pyapp:v4</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>-v origen:destí:ro</code> munta el fitxer del host dins del contenidor, només de lectura.</p>
+</section>
+<section id="escriure-fitxers-al-host" class="level3">
+<h3 class="anchored" data-anchor-id="escriure-fitxers-al-host">8.2. Escriure fitxers al host</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ~/lab-docker/sortida <span class="kw">&amp;&amp;</span> <span class="bu">cd</span> ~/lab-docker/sortida</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span> <span class="op">&gt;</span> hola2.py <span class="op">&lt;&lt;'EOF'</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="st">with open("sortida.txt", "w") as f:</span></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="st">    f.write("Hola món!\n")</span></span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a><span class="op">EOF</span></span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-v</span> <span class="st">"</span><span class="va">$PWD</span><span class="st">"</span>:/app python:3.13-slim python /app/hola2.py</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a><span class="fu">ls</span> <span class="at">-l</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>On és <code>sortida.txt</code>? Proveu ara:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb32"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-v</span> <span class="st">"</span><span class="va">$PWD</span><span class="st">"</span>:/app <span class="at">-w</span> /app python:3.13-slim python hola2.py</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a><span class="fu">ls</span> <span class="at">-l</span></span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-v</span> <span class="st">"</span><span class="va">$PWD</span><span class="st">"</span>:/app <span class="at">-w</span> /app <span class="at">--user</span> <span class="st">"</span><span class="va">$(</span><span class="fu">id</span> <span class="at">-u</span><span class="va">)</span><span class="st">:</span><span class="va">$(</span><span class="fu">id</span> <span class="at">-g</span><span class="va">)</span><span class="st">"</span> python:3.13-slim python hola2.py</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a><span class="fu">ls</span> <span class="at">-l</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="volums-gestionats-per-docker" class="level3">
+<h3 class="anchored" data-anchor-id="volums-gestionats-per-docker">8.3. Volums gestionats per Docker</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb33"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> volume create dades</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-v</span> dades:/dades debian:trixie-slim sh <span class="at">-c</span> <span class="st">'date &gt;&gt; /dades/log.txt'</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-v</span> dades:/dades debian:trixie-slim sh <span class="at">-c</span> <span class="st">'date &gt;&gt; /dades/log.txt'</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-v</span> dades:/dades debian:trixie-slim cat /dades/log.txt</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> volume inspect dades</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Pregunta.</strong> Per què el primer <code>docker run</code> del pas 8.2 no ha deixat <code>sortida.txt</code> al vostre directori? On s’ha escrit?</p>
+<p><strong>Pregunta.</strong> De qui és <code>sortida.txt</code> amb i sense <code>--user</code>? Per què?</p>
+<p><strong>Pregunta</strong> Quina diferència hi ha entre un <em>bind mount</em> i un volum? Quan faríeu servir cadascun?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Respostes
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>L’script obre <code>sortida.txt</code> amb un camí <strong>relatiu</strong>, que depèn del directori de treball del procés. Sense <code>-w</code>, el directori de treball de <code>python:3.13-slim</code> és <code>/</code>, i el fitxer s’ha escrit a <code>/sortida.txt</code> de la capa d’escriptura del contenidor, que s’ha esborrat amb <code>--rm</code>. Amb <code>-w /app</code>, el directori de treball és el directori muntat.</p>
+<p>Sense <code>--user</code>, el fitxer és de <strong>root</strong>: el procés s’executa com a UID 0 i, sense espai de noms d’usuari, és l’UID 0 al host. Amb <code>--user</code>, és del vostre UID. <em>Root dins és root fora.</em></p>
+<p>Un <em>bind mount</em> munta un camí concret del host: va bé per a desenvolupament o per passar fitxers de configuració, però depèn de l’estructura de directoris del host i dels seus permisos. Un <strong>volum</strong> el gestiona Docker (<code>/var/lib/docker/volumes/&lt;nom&gt;/_data</code>), sobreviu als contenidors i no depèn de cap camí del host: és el que s’ha de fer servir per a les dades persistents d’un servei, com una base de dades.</p>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="xarxa-i-ports" class="level2">
+<h2 class="anchored" data-anchor-id="xarxa-i-ports">9. Xarxa i ports</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb34"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ~/lab-docker/web <span class="kw">&amp;&amp;</span> <span class="bu">cd</span> ~/lab-docker/web</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"&lt;h1&gt;Hola des d'un contenidor&lt;/h1&gt;"</span> <span class="op">&gt;</span> index.html</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span> <span class="op">&gt;</span> Dockerfile <span class="op">&lt;&lt;'EOF'</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a><span class="st">FROM python:3.13-slim</span></span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a><span class="st">WORKDIR /srv</span></span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a><span class="st">COPY index.html .</span></span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a><span class="st">USER nobody</span></span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a><span class="st">EXPOSE 8080</span></span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a><span class="st">CMD ["python", "-m", "http.server", "8080"]</span></span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a><span class="op">EOF</span></span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">-t</span> web .</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Sense publicar el port</strong></p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb35"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-d</span> <span class="at">--name</span> web web</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> localhost:8080                                   <span class="co"># ?</span></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="va">IP</span><span class="op">=</span><span class="va">$(</span><span class="ex">docker</span> inspect <span class="at">-f</span> <span class="st">'{{.NetworkSettings.IPAddress}}'</span> web<span class="va">)</span></span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="va">$IP</span> <span class="kw">&amp;&amp;</span> <span class="ex">curl</span> <span class="va">$IP</span>:8080                             <span class="co"># ?</span></span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> rm <span class="at">-f</span> web</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Publicant el port</strong></p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb36"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-d</span> <span class="at">--name</span> web <span class="at">-p</span> 8080:8080 web</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> port web</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> localhost:8080</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Obriu <code>http://&lt;IP pública de l'EC2&gt;:8080</code> al navegador (cal la regla del <em>security group</em> del pas 0).</p>
+<p><strong>Només per a la mateixa màquina</strong></p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> rm <span class="at">-f</span> web</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-d</span> <span class="at">--name</span> web <span class="at">-p</span> 127.0.0.1:8080:8080 web</span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> localhost:8080                                   <span class="co"># funciona</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Proveu ara el navegador. Per acabar, mesureu <code>time docker stop web</code> i després afegiu <code>STOPSIGNAL SIGINT</code> al Dockerfile, reconstruïu i torneu-ho a mesurar.</p>
+<p><strong>Pregunta.</strong> Per què <code>curl localhost:8080</code> no funciona sense <code>-p</code>, però sí que funciona <code>curl $IP:8080</code>?</p>
+<p><strong>Pregunta.</strong> <code>EXPOSE 8080</code> obre el port? Per a què serveix?</p>
+<p><strong>Pregunta.</strong> Per què <code>-p 127.0.0.1:8080:8080</code> no es veu des del navegador?</p>
+<p><strong>Pregunta.</strong> Per què <code>STOPSIGNAL SIGINT</code> fa que <code>docker stop</code> sigui immediat?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Respostes
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>El contenidor té el seu <strong>espai de noms de xarxa</strong>: el seu port 8080 no és el 8080 del host. Té una IP pròpia (<code>172.17.0.x</code>) a la xarxa interna de Docker, accessible des del host però no des de fora. <code>-p 8080:8080</code> fa que Docker redirigeixi el port 8080 del host cap al del contenidor.</p>
+<p>No: només <strong>documenta</strong> que l’aplicació escolta al 8080. Fa que <code>docker run -P</code> (majúscula) publiqui els ports exposats a ports aleatoris del host, i serveix d’informació per a qui fa servir la imatge.</p>
+<p>Per defecte, <code>-p 8080:8080</code> escolta a <strong>totes</strong> les interfícies del host (<code>0.0.0.0</code>). Amb <code>127.0.0.1:</code> només escolta a la interfície local. És la manera correcta de publicar un servei que només ha de ser accessible des de la mateixa màquina, com una base de dades. Compte: les regles que Docker afegeix per publicar ports passen per davant del tallafoc del host (<code>iptables</code>/<code>nftables</code>). A EC2, el <em>security group</em> continua filtrant, perquè és fora de la màquina.</p>
+<p>Python és el PID 1 i no té cap gestor de <code>SIGTERM</code>, així que el nucli l’ignora i Docker l’acaba matant als 10 s. En canvi, Python <strong>sí</strong> que té un gestor de <code>SIGINT</code> (és el que genera <code>KeyboardInterrupt</code>, com amb Ctrl+C), i <code>http.server</code> s’atura netament. <code>STOPSIGNAL</code> diu a Docker quin senyal ha d’enviar en un <code>docker stop</code>.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="multistage-amb-python" class="level2">
+<h2 class="anchored" data-anchor-id="multistage-amb-python">10. Multistage amb Python</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb38"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> ~/lab-docker/py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Creeu <code>Dockerfile.multi</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb39"><pre class="sourceCode dockerfile code-with-copy"><code class="sourceCode dockerfile"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.13 <span class="kw">AS</span> build</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> requirements.txt .</span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a><span class="kw">RUN</span> <span class="ex">pip</span> install <span class="at">--no-cache-dir</span> <span class="at">--prefix</span><span class="op">=</span>/install <span class="at">-r</span> requirements.txt</span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb39-6"><a href="#cb39-6" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> python:3.13-slim</span>
+<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a><span class="kw">WORKDIR</span> /app</span>
+<span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> <span class="op">--from=build</span> /install /usr/local</span>
+<span id="cb39-9"><a href="#cb39-9" aria-hidden="true" tabindex="-1"></a><span class="kw">COPY</span> . .</span>
+<span id="cb39-10"><a href="#cb39-10" aria-hidden="true" tabindex="-1"></a><span class="kw">USER</span> nobody</span>
+<span id="cb39-11"><a href="#cb39-11" aria-hidden="true" tabindex="-1"></a><span class="kw">CMD</span> [<span class="st">"python"</span>, <span class="st">"main.py"</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb40"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">-t</span> pyapp:multi <span class="at">-f</span> Dockerfile.multi .</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> image ls pyapp</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Pregunta.</strong> Compareu <code>pyapp:multi</code> amb <code>pyapp:v1</code> i amb <code>pyapp:v4</code>. D’on surt realment l’estalvi de mida? En aquest projecte, val la pena el multistage?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><code>pyapp:multi</code> ocupa gairebé el mateix que <code>pyapp:v4</code>: l’estalvi respecte de la v1 ve de <strong>canviar la imatge base</strong> per <code>slim</code>, no del multistage. Aquí no aporta res, perquè <code>pyfiglet</code> és Python pur i no cal compilar res. El multistage val la pena quan l’etapa de construcció necessita eines que l’execució no: un compilador per a un binari (C, Go), o <code>gcc</code> i capçaleres per compilar alguna dependència de Python.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="publicar-la-imatge-en-un-registre" class="level2">
+<h2 class="anchored" data-anchor-id="publicar-la-imatge-en-un-registre">11. Publicar la imatge en un registre</h2>
+<section id="opció-a-amazon-ecr" class="level3">
+<h3 class="anchored" data-anchor-id="opció-a-amazon-ecr">Opció A: Amazon ECR</h3>
+<p>Cal que la instància tingui un rol amb permisos d’ECR (al laboratori d’AWS Academy, <code>LabInstanceProfile</code>).</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb41"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="va">REGION</span><span class="op">=</span>us-east-1</span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a><span class="va">ACCOUNT</span><span class="op">=</span><span class="va">$(</span><span class="ex">aws</span> sts get-caller-identity <span class="at">--query</span> Account <span class="at">--output</span> text<span class="va">)</span></span>
+<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a><span class="va">REGISTRY</span><span class="op">=</span><span class="va">$ACCOUNT</span>.dkr.ecr.<span class="va">$REGION</span>.amazonaws.com</span>
+<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> ecr create-repository <span class="at">--repository-name</span> amsa-lab <span class="at">--region</span> <span class="va">$REGION</span></span>
+<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> ecr get-login-password <span class="at">--region</span> <span class="va">$REGION</span> <span class="kw">|</span> <span class="ex">docker</span> login <span class="at">--username</span> AWS <span class="at">--password-stdin</span> <span class="va">$REGISTRY</span></span>
+<span id="cb41-7"><a href="#cb41-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-8"><a href="#cb41-8" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> tag pyapp:v4 <span class="va">$REGISTRY</span>/amsa-lab:v4</span>
+<span id="cb41-9"><a href="#cb41-9" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> push <span class="va">$REGISTRY</span>/amsa-lab:v4</span>
+<span id="cb41-10"><a href="#cb41-10" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> ecr describe-images <span class="at">--repository-name</span> amsa-lab <span class="at">--region</span> <span class="va">$REGION</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="opció-b-docker-hub" class="level3">
+<h3 class="anchored" data-anchor-id="opció-b-docker-hub">Opció B: Docker Hub</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb42"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> login                                   <span class="co"># amb el vostre usuari de Docker Hub</span></span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> tag pyapp:v4 <span class="op">&lt;</span>usuari<span class="op">&gt;</span>/amsa-lab:v4</span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> push <span class="op">&lt;</span>usuari<span class="op">&gt;</span>/amsa-lab:v4</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="etiquetes-i-digests" class="level3">
+<h3 class="anchored" data-anchor-id="etiquetes-i-digests">Etiquetes i digests</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb43"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> image ls <span class="at">--digests</span> <span class="kw">|</span> <span class="fu">grep</span> amsa-lab</span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> image inspect <span class="at">-f</span> <span class="st">'{{.RepoDigests}}'</span> <span class="op">&lt;</span>nom-que-heu-pujat<span class="op">&gt;</span></span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> rmi <span class="op">&lt;</span>nom-que-heu-pujat<span class="op">&gt;</span></span>
+<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="op">&lt;</span>registre<span class="op">&gt;</span>/amsa-lab@sha256:<span class="op">&lt;</span>digest<span class="op">&gt;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Pregunta.</strong> Què ha fet <code>docker tag</code>? Ha copiat la imatge?</p>
+<p><strong>Pregunta.</strong> Torneu a fer el <code>push</code>. Què diu per a cada capa? Per què?</p>
+<p><strong>Pregunta.</strong> Per què, a producció, és millor desplegar per <em>digest</em> que per etiqueta?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-11-contents" aria-controls="callout-11" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Respostes
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-11" class="callout-11-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>No: només ha afegit un segon nom a la mateixa imatge (mireu que tenen el mateix <code>IMAGE ID</code>). El nom complet d’una imatge inclou el registre; sense registre, Docker suposa <code>docker.io</code>.</p>
+<p><code>Layer already exists</code>: les capes s’identifiquen pel <em>digest</em> del seu contingut, i el registre ja les té.</p>
+<p>L’etiqueta és un nom <strong>mòbil</strong>: el propietari la pot apuntar a una altra imatge quan vulgui. El <em>digest</em> és el hash del contingut: sempre és exactament la mateixa imatge, i qualsevol canvi seria un <em>digest</em> diferent.</p>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="neteja" class="level2">
+<h2 class="anchored" data-anchor-id="neteja">12. Neteja</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb44"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> system df                     <span class="co"># quant ocupa tot plegat</span></span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> ps <span class="at">-a</span>                         <span class="co"># contenidors que queden</span></span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> rm <span class="at">-f</span> <span class="va">$(</span><span class="ex">docker</span> ps <span class="at">-aq</span><span class="va">)</span>        <span class="co"># esborra tots els contenidors</span></span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> image prune <span class="at">-a</span>                <span class="co"># esborra les imatges que no fa servir cap contenidor</span></span>
+<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> volume rm dades</span>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> system df</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Si heu creat el repositori d’ECR i no el necessiteu més: <code>aws ecr delete-repository --repository-name amsa-lab --force --region $REGION</code>.</p>
+</section>
+<section id="resum-dordres" class="level2">
+<h2 class="anchored" data-anchor-id="resum-dordres">Resum d’ordres</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Ordre</th>
+<th style="text-align: left;">Què fa</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>docker run [--rm] [-it] [-d] [--name n] imatge [ordre]</code></td>
+<td style="text-align: left;">Crea i engega un contenidor</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>docker ps [-a]</code></td>
+<td style="text-align: left;">Llista contenidors (en marxa / tots)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>docker logs [-f] c</code></td>
+<td style="text-align: left;">Mostra la sortida del contenidor</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>docker exec -it c bash</code></td>
+<td style="text-align: left;">Executa un procés nou dins d’un contenidor en marxa</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>docker stop c</code> / <code>docker start -ai c</code> / <code>docker rm c</code></td>
+<td style="text-align: left;">Atura / torna a engegar / esborra</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>docker build -t nom[:etiqueta] [-f fitxer] .</code></td>
+<td style="text-align: left;">Construeix una imatge</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>docker image ls [--digests]</code> / <code>docker history img</code></td>
+<td style="text-align: left;">Llista imatges / capes d’una imatge</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>-v origen:destí[:ro]</code> / <code>-v volum:destí</code></td>
+<td style="text-align: left;"><em>Bind mount</em> / volum</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>-p [ip:]port_host:port_contenidor</code></td>
+<td style="text-align: left;">Publica un port</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>-w dir</code> / <code>--user uid:gid</code> / <code>--init</code></td>
+<td style="text-align: left;">Directori de treball / usuari / PID 1 petit</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>docker tag</code> / <code>docker push</code> / <code>docker pull</code></td>
+<td style="text-align: left;">Posa nom / puja / descarrega d’un registre</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>docker system df</code> / <code>docker system prune</code></td>
+<td style="text-align: left;">Espai ocupat / neteja</td>
+</tr>
+</tbody>
+</table>
 
 
 </section>
