@@ -1,0 +1,34 @@
+# buildspec-backend.yml — etapa "Package" de la pipeline.
+# Va a l'arrel del repositori. No l'heu de modificar si seguiu l'estructura del laboratori.
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+  build:
+    commands:
+      # 1. Dependències de la Lambda, dins de la mateixa carpeta que el codi.
+      #    --platform i --python-version: baixa els paquets per a l'entorn de Lambda
+      #    (Linux x86_64, Python 3.14), no per a la màquina de CodeBuild.
+      - >-
+        pip install -r backend/requirements.txt -t backend/
+        --platform manylinux2014_x86_64 --python-version 3.14
+        --implementation cp --only-binary=:all: --upgrade
+      # 2. Certificats de les CA d'RDS: la Lambda els fa servir per verificar el TLS de PostgreSQL
+      - curl -sSfo backend/rds-ca.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+      # 3. Comprovació ràpida de la plantilla abans d'enviar-la a CloudFormation
+      - aws cloudformation validate-template --template-body file://infra/app.yaml > /dev/null
+      # 4. Empaqueta: puja la carpeta del codi de la Lambda (Code: ../backend) a S3
+      #    i genera packaged.yaml amb la ruta local substituïda per s3://...
+      - >-
+        aws cloudformation package
+        --template-file infra/app.yaml
+        --s3-bucket "$ARTIFACT_BUCKET"
+        --s3-prefix lambda
+        --output-template-file packaged.yaml
+      - echo "Plantilla empaquetada:" && grep -n "s3://" packaged.yaml || true
+
+artifacts:
+  files:
+    - packaged.yaml

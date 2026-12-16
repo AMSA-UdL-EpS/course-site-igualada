@@ -1,0 +1,2037 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="ca" xml:lang="ca"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Laboratori: La primera API serverless – Administració i Manteniment de Sistemes i Aplicacions</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../../">
+<link href="../../../modules/unit-06/pralabs/02-aws-projecte.html" rel="next">
+<link href="../../../modules/unit-06/theory/01-aws.html" rel="prev">
+<link href="../../../assets/logo.svg" rel="icon" type="image/svg+xml">
+<script src="../../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../../site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../../site_libs/bootstrap/bootstrap-0dc43869c7873faae5d867f14ec675b4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../../site_libs/bootstrap/bootstrap-dark-5b975124e26892d07d4795f2b16397f9.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../../site_libs/bootstrap/bootstrap-0dc43869c7873faae5d867f14ec675b4.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Cap resultat",
+    "search-matching-documents-text": "documents que coincideixen",
+    "search-copy-link-title": "Copia l'enllaç a la cerca",
+    "search-hide-matches-text": "Amaga les coincidències addicionals",
+    "search-more-match-text": "altra coincidència en aquest document",
+    "search-more-matches-text": "altres coincidències en aquest document",
+    "search-clear-button-title": "Neteja",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel·la",
+    "search-submit-button-title": "Envia",
+    "search-label": "Cerca"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Lloc web">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../../index.html">
+    <span class="navbar-title">AMSA</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Commuta la navegació" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../../index.html"> 
+<span class="menu-text">Inici</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="https://guiadocent.udl.cat/html/2026-27_105013"> 
+<span class="menu-text">Guia docent</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/AMSA-UdL-EpS/course-site-igualada"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Commuta el mode fosc" aria-label="Commuta el mode fosc"><i class="bi"></i></button>
+</div>
+            <div id="quarto-search" class="" title="Cerca"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav" aria-label="Barra d'eines">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Commuta la navegació de la barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Camí"><ol class="breadcrumb"><li class="breadcrumb-item">Temari</li><li class="breadcrumb-item">Unitat 6: Computació al núvol amb AWS</li><li class="breadcrumb-item"><a href="../../../modules/unit-06/pralabs/01-aws-serverless.html">Pralabs</a></li><li class="breadcrumb-item"><a href="../../../modules/unit-06/pralabs/01-aws-serverless.html">Laboratori: La primera API serverless</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Secció">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+      <a href="../../../index.html" class="sidebar-logo-link">
+      <img src="../../../assets/logo.png" alt="AMSA Logo" class="sidebar-logo light-content py-0 d-lg-inline d-none">
+      <img src="../../../assets/logo.png" alt="AMSA Logo" class="sidebar-logo dark-content py-0 d-lg-inline d-none">
+      </a>
+      </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../course-info/presentation-slides.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Presentació del curs</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../course-info/contributions/contribute.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Contribueix al curs</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Temari</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Unitat 1 · Fonaments de l’Administració de Sistemes</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Fitxa de la unitat</span></a>
+  </div>
+</li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/theory/01-fonaments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 1 · Fonaments de l’Administració de Sistemes</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/activities/01-fonaments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Activitats tèoriques · Unitat 1</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/pralab/01-aws-introduction.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 1 · Laboratori de preparació i comandes bàsiques d’administració</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-01-fonaments/pralab/02-aws-wordpress.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 1 · Desplegament d’una aplicació web amb AWS</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Unitat 2 · Arrancada</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/theory/01-arrancada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 2 · Arrencada (Part 1)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/theory/02-arrancada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 2 · Arrencada (Part 2)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/theory/03-arrancada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 2 · Arrencada (Part 3)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/activities/01-systemd.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Serveis amb <code>systemd</code></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/01_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (I) · BIOS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/02_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (II) · UEFI</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/03_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (III) · De GRUB a Linux</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/04_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (IV) · Migració a LUKS</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-02-arrancada/pralabs/05_arrencada.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Arrencada (IV) · Migració a LUKS (Part 2)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-10-label">Unitat 3 · Emmagatzematge</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-11" aria-controls="quarto-sidebar-section-11" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-11-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-11" aria-labelledby="quarto-sidebar-section-11-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/theory/01-raids.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 3 · RAIDs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/theory/02-lvm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Unitat 3 · Logical Volume Manager (LVM)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-12" aria-controls="quarto-sidebar-section-12" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-12-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-12" aria-labelledby="quarto-sidebar-section-12-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/activities/02-lvm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Gestió de volums lògics (LVM)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-13" aria-controls="quarto-sidebar-section-13" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-13-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-13" aria-labelledby="quarto-sidebar-section-13-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-03-storage/pralabs/02-lvm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Emmagatzematge (II): LVM</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-14" aria-controls="quarto-sidebar-section-14" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-14-label">Unitat 4: Autenticació i Autorització</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-14" aria-labelledby="quarto-sidebar-section-14-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-15" aria-controls="quarto-sidebar-section-15" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-15-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-15" aria-labelledby="quarto-sidebar-section-15-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/theory/01-auth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Autenticació i autorització (I)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/theory/02-auth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Autenticació i autorització (II)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-16" aria-controls="quarto-sidebar-section-16" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-16-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-16" aria-labelledby="quarto-sidebar-section-16-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/activities/01-auth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Autenticació i autorització</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-17" aria-controls="quarto-sidebar-section-17" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-17-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-17" aria-labelledby="quarto-sidebar-section-17-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-04/pralabs/01-auth.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">El senyor del sistema</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-18" aria-controls="quarto-sidebar-section-18" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-18-label">Unitat 5: Virtualització i Contenidors</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-18" aria-labelledby="quarto-sidebar-section-18-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-19" aria-controls="quarto-sidebar-section-19" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-19-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-19" aria-labelledby="quarto-sidebar-section-19-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-05/theory/01-virt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Contenidors (I)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-05/theory/02-virt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Contenidors (II)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-05/theory/03-virt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Contenidors (III)</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-05/theory/04-virt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Contenidors (IV)</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-20" aria-controls="quarto-sidebar-section-20" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-20-label">Activitats</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-20" aria-labelledby="quarto-sidebar-section-20-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-05/activities/exercicis02.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Exercicis amb Docker</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-21" aria-controls="quarto-sidebar-section-21" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-21-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-21" aria-labelledby="quarto-sidebar-section-21-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-05/pralabs/01-virt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Laboratori: Primers passos amb Docker</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-05/pralabs/02-virt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Imatges i Dockerfile</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-22" aria-controls="quarto-sidebar-section-22" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-22-label">Unitat 6: Computació al núvol amb AWS</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-22" aria-labelledby="quarto-sidebar-section-22-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-23" aria-controls="quarto-sidebar-section-23" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-23-label">Teoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-23" aria-labelledby="quarto-sidebar-section-23-label" class="collapse list-unstyled sidebar-section depth3 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-06/theory/01-aws.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Computació al núvol amb AWS</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-24" aria-controls="quarto-sidebar-section-24" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-24-label">Pralabs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-24" aria-labelledby="quarto-sidebar-section-24-label" class="collapse list-unstyled sidebar-section depth3 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-06/pralabs/01-aws-serverless.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Laboratori: La primera API serverless</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../modules/unit-06/pralabs/02-aws-projecte.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Projecte: una aplicació web completa a AWS</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-25" aria-controls="quarto-sidebar-section-25" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-25-label">Exàmens</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-25" aria-labelledby="quarto-sidebar-section-25-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-26" aria-controls="quarto-sidebar-section-26" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-26-label">Competencials</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-26" aria-labelledby="quarto-sidebar-section-26-label" class="collapse list-unstyled sidebar-section depth2 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../exams/practics/practic1/s1/enu.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Examen simulacre: arrencada, initramfs i systemd</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../exams/practics/practic1/s2/enu.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Simulacre 2: snapshots i restauració d’un servidor</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../../exams/practics/practic1/s3/enu.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Simulacre del Competencial P2: Dockeritzant una API REST</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">En aquesta pàgina</h2>
+   
+  <ul>
+  <li><a href="#preparació" id="toc-preparació" class="nav-link active" data-scroll-target="#preparació">0. Preparació</a></li>
+  <li><a href="#la-taula-de-dynamodb" id="toc-la-taula-de-dynamodb" class="nav-link" data-scroll-target="#la-taula-de-dynamodb">1. La taula de DynamoDB</a>
+  <ul class="collapse">
+  <li><a href="#crear-la-taula-consola" id="toc-crear-la-taula-consola" class="nav-link" data-scroll-target="#crear-la-taula-consola">Crear la taula (consola)</a></li>
+  <li><a href="#carregar-les-dades" id="toc-carregar-les-dades" class="nav-link" data-scroll-target="#carregar-les-dades">Carregar les dades</a></li>
+  <li><a href="#el-mateix-des-de-python" id="toc-el-mateix-des-de-python" class="nav-link" data-scroll-target="#el-mateix-des-de-python">El mateix, des de Python</a></li>
+  </ul></li>
+  <li><a href="#la-funció-lambda" id="toc-la-funció-lambda" class="nav-link" data-scroll-target="#la-funció-lambda">2. La funció Lambda</a>
+  <ul class="collapse">
+  <li><a href="#crear-la-funció" id="toc-crear-la-funció" class="nav-link" data-scroll-target="#crear-la-funció">Crear la funció</a></li>
+  <li><a href="#el-codi" id="toc-el-codi" class="nav-link" data-scroll-target="#el-codi">El codi</a></li>
+  <li><a href="#configuració" id="toc-configuració" class="nav-link" data-scroll-target="#configuració">Configuració</a></li>
+  <li><a href="#provar-la-sense-api" id="toc-provar-la-sense-api" class="nav-link" data-scroll-target="#provar-la-sense-api">Provar-la sense API</a></li>
+  </ul></li>
+  <li><a href="#lapi-amb-api-gateway" id="toc-lapi-amb-api-gateway" class="nav-link" data-scroll-target="#lapi-amb-api-gateway">3. L’API amb API Gateway</a>
+  <ul class="collapse">
+  <li><a href="#crear-lapi-http" id="toc-crear-lapi-http" class="nav-link" data-scroll-target="#crear-lapi-http">Crear l’API HTTP</a></li>
+  <li><a href="#provar-la" id="toc-provar-la" class="nav-link" data-scroll-target="#provar-la">Provar-la</a></li>
+  </ul></li>
+  <li><a href="#des-del-navegador-cors" id="toc-des-del-navegador-cors" class="nav-link" data-scroll-target="#des-del-navegador-cors">4. Des del navegador: CORS</a></li>
+  <li><a href="#observar-la-logs-i-mètriques" id="toc-observar-la-logs-i-mètriques" class="nav-link" data-scroll-target="#observar-la-logs-i-mètriques">5. Observar-la: logs i mètriques</a></li>
+  <li><a href="#protegir-la-límits-de-peticions" id="toc-protegir-la-límits-de-peticions" class="nav-link" data-scroll-target="#protegir-la-límits-de-peticions">6. Protegir-la: límits de peticions</a></li>
+  <li><a href="#el-mateix-ara-com-a-codi" id="toc-el-mateix-ara-com-a-codi" class="nav-link" data-scroll-target="#el-mateix-ara-com-a-codi">7. El mateix, ara com a codi</a></li>
+  <li><a href="#repte-opcional-filtrar-per-protocol" id="toc-repte-opcional-filtrar-per-protocol" class="nav-link" data-scroll-target="#repte-opcional-filtrar-per-protocol">Repte (opcional): filtrar per protocol</a></li>
+  <li><a href="#neteja" id="toc-neteja" class="nav-link" data-scroll-target="#neteja">Neteja</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Camí"><ol class="breadcrumb"><li class="breadcrumb-item">Temari</li><li class="breadcrumb-item">Unitat 6: Computació al núvol amb AWS</li><li class="breadcrumb-item"><a href="../../../modules/unit-06/pralabs/01-aws-serverless.html">Pralabs</a></li><li class="breadcrumb-item"><a href="../../../modules/unit-06/pralabs/01-aws-serverless.html">Laboratori: La primera API serverless</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">Laboratori: La primera API serverless</h1>
+<p class="subtitle lead">Unitat 6 · AWS · DynamoDB, Lambda i API Gateway</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>En aquest laboratori construireu, pas a pas i des de la consola d’AWS, una <strong>API pública</strong> que retorna informació sobre els <strong>ports de xarxa més coneguts</strong> (22, 443, 5432…). Les dades són en una taula de <strong>DynamoDB</strong>, una funció <strong>Lambda</strong> les llegeix i <strong>API Gateway</strong> la publica a Internet amb una URL HTTPS. Al final, tornareu a crear el mateix <strong>amb una plantilla de CloudFormation</strong>, que és com treballareu a la pràctica 2.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/01/arquitectura.svg" class="img-fluid figure-img" style="width:100.0%"></p>
+<figcaption>Arquitectura del laboratori: el client crida API Gateway, que invoca la Lambda ports-api; la Lambda llegeix DynamoDB amb el rol LabRole i escriu els logs a CloudWatch.</figcaption>
+</figure>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Nota</span>Com funciona aquesta guia
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>Feu els passos <strong>en ordre</strong>: cada un parteix de l’anterior.</li>
+<li>Els blocs de codi són per copiar i executar a <strong>CloudShell</strong> (el terminal del navegador). Les sortides que s’hi mostren són orientatives.</li>
+<li>Les <strong>preguntes</strong> marcades amb ✏️ són les que heu de respondre a la memòria. Les respostes estan amagades: intenteu respondre abans de mirar-les.</li>
+<li>Durada aproximada: <strong>2 hores</strong>.</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-important callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Learner Lab: regles del joc
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>Treballeu sempre a la regió <strong><code>us-east-1</code> (N. Virginia)</strong>. És l’única (amb <code>us-west-2</code>) que permet el Learner Lab.</li>
+<li><strong>No podeu crear rols d’IAM.</strong> Quan un servei us demani un rol, trieu el que ja existeix: <strong><code>LabRole</code></strong>.</li>
+<li>Teniu un pressupost limitat. Aquest laboratori costa cèntims, però <strong>feu el pas de neteja</strong> en acabar.</li>
+</ul>
+</div>
+</div>
+<section id="preparació" class="level2">
+<h2 class="anchored" data-anchor-id="preparació">0. Preparació</h2>
+<ol type="1">
+<li>Entreu a AWS Academy, obriu el <strong>Learner Lab</strong> i feu clic a <strong>Start Lab</strong>. Quan el punt d’<strong>AWS</strong> sigui verd, feu-hi clic per obrir la consola (si no recordeu com, mireu el <a href="../../../modules/unit-01-fonaments/pralab/01-aws-introduction.html">laboratori d’introducció de la unitat 1</a>).</li>
+<li>A dalt a la dreta de la consola, comproveu que la regió és <strong>N. Virginia (us-east-1)</strong>.</li>
+<li>Obriu <strong>CloudShell</strong>: és la icona del terminal (<code>&gt;_</code>) a la barra superior. La primera vegada triga uns segons.</li>
+</ol>
+<p>A CloudShell, comproveu qui sou i deseu l’identificador del compte en una variable:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> sts get-caller-identity</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="va">ACCOUNT_ID</span><span class="op">=</span><span class="va">$(</span><span class="ex">aws</span> sts get-caller-identity <span class="at">--query</span> Account <span class="at">--output</span> text<span class="va">)</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="st">"Compte: </span><span class="va">$ACCOUNT_ID</span><span class="st">"</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> ~/lab-ports <span class="kw">&amp;&amp;</span> <span class="bu">cd</span> ~/lab-ports</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"UserId"</span><span class="fu">:</span> <span class="st">"AROA…:user12"</span><span class="fu">,</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"Account"</span><span class="fu">:</span> <span class="st">"123456789012"</span><span class="fu">,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"Arn"</span><span class="fu">:</span> <span class="st">"arn:aws:sts::…:assumed-role/voclabs/user12"</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Si tanqueu CloudShell
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Les variables es perden quan es reinicia la sessió de CloudShell (els fitxers de <code>~</code> es mantenen). Si una ordre us diu que una variable és buida, torneu a executar la línia que la defineix.</p>
+</div>
+</div>
+<p><strong>Pregunta ✏️.</strong> L’ARN conté <code>assumed-role/voclabs</code>. Sou un usuari d’IAM? Quin tipus d’identitat esteu fent servir i quina mena de credencials té?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>No sou un usuari d’IAM: heu <strong>assumit un rol</strong> (<code>voclabs</code>) i STS us ha donat <strong>credencials temporals</strong>. Per això el Learner Lab caduca al cap de 4 hores: les credencials expiren i cal tornar a fer <em>Start Lab</em>. És el mateix mecanisme que farà servir la vostra Lambda amb <code>LabRole</code>.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="la-taula-de-dynamodb" class="level2">
+<h2 class="anchored" data-anchor-id="la-taula-de-dynamodb">1. La taula de DynamoDB</h2>
+<section id="crear-la-taula-consola" class="level3">
+<h3 class="anchored" data-anchor-id="crear-la-taula-consola">Crear la taula (consola)</h3>
+<ol type="1">
+<li>Cerqueu <strong>DynamoDB</strong> a la barra de cerca i aneu a <strong>Tables → Create table</strong>.</li>
+<li><strong>Table name</strong>: <code>ports</code>.</li>
+<li><strong>Partition key</strong>: <code>port</code>, de tipus <strong>Number</strong>. No poseu <em>sort key</em>.</li>
+<li><strong>Table settings</strong>: trieu <strong>Customize settings</strong> i, a <strong>Read/write capacity settings</strong>, marqueu <strong>On-demand</strong>.</li>
+<li>Deixeu la resta per defecte i feu <strong>Create table</strong>. En uns segons l’estat passa a <strong>Active</strong>.</li>
+</ol>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Nota</span>El mateix des de la CLI
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> dynamodb create-table <span class="dt">\</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--table-name</span> ports <span class="dt">\</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--attribute-definitions</span> AttributeName=port,AttributeType=N <span class="dt">\</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--key-schema</span> AttributeName=port,KeyType=HASH <span class="dt">\</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--billing-mode</span> PAY_PER_REQUEST</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> dynamodb wait table-exists <span class="at">--table-name</span> ports</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+</section>
+<section id="carregar-les-dades" class="level3">
+<h3 class="anchored" data-anchor-id="carregar-les-dades">Carregar les dades</h3>
+<p>Les dades són al fitxer <a href="sources/01/ports.json"><strong>ports.json</strong></a>: 17 ports amb el servei, el protocol, una descripció i si el trànsit va xifrat. Està en el format que espera <code>batch-write-item</code> (cada atribut porta el seu tipus: <code>N</code> per a números, <code>S</code> per a text, <code>BOOL</code> per a booleans).</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="va">SITE</span><span class="op">=</span>https://igualada.amsa.udl.cat          <span class="co"># la web del curs</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="va">BASE</span><span class="op">=</span><span class="va">$SITE</span>/modules/unit-06/pralabs/sources</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-sSfO</span> <span class="va">$BASE</span>/01/ports.json</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span> <span class="at">-c</span> 300 ports.json<span class="kw">;</span> <span class="bu">echo</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> dynamodb batch-write-item <span class="at">--request-items</span> file://ports.json</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">"UnprocessedItems"</span><span class="fu">:</span> <span class="fu">{}</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Comproveu-ho:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> dynamodb scan <span class="at">--table-name</span> ports <span class="at">--select</span> COUNT</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> dynamodb get-item <span class="at">--table-name</span> ports <span class="at">--key</span> <span class="st">'{"port": {"N": "5432"}}'</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A la consola, a <strong>Tables → ports → Explore table items</strong>, també veureu els 17 ítems.</p>
+</section>
+<section id="el-mateix-des-de-python" class="level3">
+<h3 class="anchored" data-anchor-id="el-mateix-des-de-python">El mateix, des de Python</h3>
+<p>La Lambda que escriureu al pas 2 parlarà amb DynamoDB des de Python, amb <strong>boto3</strong>, l’SDK d’AWS per a Python. CloudShell ja el té instal·lat, així que el podeu provar ara mateix:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> <span class="at">-</span> <span class="op">&lt;&lt;'FI'</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="st">import boto3</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="st">taula = boto3.resource("dynamodb").Table("ports")</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="st">print(taula.get_item(Key={"port": 5432})["Item"])</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="st">print(taula.scan(Select="COUNT")["Count"], "ítems")</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="op">FI</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">{</span><span class="st">'protocol'</span><span class="ex">:</span> <span class="st">'tcp'</span>, <span class="st">'xifrat'</span>: False, <span class="st">'servei'</span>: <span class="st">'postgresql'</span>,</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a> <span class="st">'port'</span><span class="ex">:</span> Decimal<span class="er">(</span><span class="st">'5432'</span><span class="kw">)</span><span class="ex">,</span> <span class="st">'descripcio'</span>: <span class="st">'PostgreSQL'</span>}</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="ex">17</span> ítems</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Fixeu-vos que el port surt com a <code>Decimal('5432')</code>: DynamoDB no distingeix enters de decimals, i boto3 retorna tots els números com a <code>Decimal</code> per no perdre precisió. Ho haureu de tenir en compte en convertir-los a JSON.</p>
+<p><strong>Pregunta ✏️.</strong> La CLI (<code>aws dynamodb get-item</code>) i boto3 han fet la mateixa operació. Quines credencials ha fet servir cadascuna? Per què el resultat de la CLI porta <code>{"N": "5432"}</code> i el de boto3 no?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Totes dues fan servir les credencials temporals de la sessió de CloudShell (el rol <code>voclabs</code>), que troben soles a l’entorn. Per sota, totes dues fan la mateixa crida <code>GetItem</code> a l’API de DynamoDB (de fet, la CLI i boto3 comparteixen la mateixa biblioteca de base, <strong>botocore</strong>). La diferència és la interfície: la CLI i el <strong>client</strong> de boto3 retornen el format de l’API, amb el tipus de cada atribut (<code>N</code>, <code>S</code>, <code>BOOL</code>); el <strong>resource</strong> (<code>Table</code>) el converteix en tipus de Python.</p>
+</div>
+</div>
+</div>
+<p><strong>Pregunta ✏️.</strong> El fitxer té una clau <code>"ports"</code> a dalt de tot. Què indica? Per què la clau de la taula (<code>port</code>) és de tipus <code>Number</code> i no <code>String</code>? Què passaria si un ítem no tingués l’atribut <code>xifrat</code>?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ul>
+<li>La clau de primer nivell és el <strong>nom de la taula</strong> on s’escriuen els ítems: <code>batch-write-item</code> pot escriure en diverses taules alhora.</li>
+<li>La clau és <code>Number</code> perquè un port <strong>és</strong> un número: així <code>GetItem</code> amb <code>22</code> funciona, i ordenar o validar és natural. Si fos <code>String</code>, <code>"22"</code> i <code>"022"</code> serien claus diferents.</li>
+<li>No passaria res: DynamoDB <strong>només obliga a tenir la clau</strong>. Cada ítem pot tenir atributs diferents (esquema flexible). És el codi qui ha de tolerar que falti.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="la-funció-lambda" class="level2">
+<h2 class="anchored" data-anchor-id="la-funció-lambda">2. La funció Lambda</h2>
+<section id="crear-la-funció" class="level3">
+<h3 class="anchored" data-anchor-id="crear-la-funció">Crear la funció</h3>
+<ol type="1">
+<li>Cerqueu <strong>Lambda</strong> → <strong>Create function</strong> → <strong>Author from scratch</strong>.</li>
+<li><strong>Function name</strong>: <code>ports-api</code>.</li>
+<li><strong>Runtime</strong>: <strong>Python 3.14</strong>. Arquitectura: la que surti per defecte.</li>
+<li>Obriu <strong>Change default execution role</strong> → <strong>Use an existing role</strong> → <strong><code>LabRole</code></strong>.</li>
+<li><strong>Create function</strong>.</li>
+</ol>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Alerta</span>Si no trieu LabRole
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Si deixeu l’opció per defecte (<em>Create a new role with basic Lambda permissions</em>), la creació <strong>fallarà</strong>: al Learner Lab no es poden crear rols.</p>
+</div>
+</div>
+</section>
+<section id="el-codi" class="level3">
+<h3 class="anchored" data-anchor-id="el-codi">El codi</h3>
+<p>A la pestanya <strong>Code</strong>, obriu <code>lambda_function.py</code>, substituïu-ne el contingut pel següent i feu <strong>Deploy</strong>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> json</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> decimal <span class="im">import</span> Decimal</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> boto3</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Fora del handler: es crea una vegada per entorn d'execució i es reutilitza</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>TAULA <span class="op">=</span> os.environ[<span class="st">"TABLE_NAME"</span>]</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>taula <span class="op">=</span> boto3.resource(<span class="st">"dynamodb"</span>).Table(TAULA)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> a_json(valor):</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># DynamoDB retorna els números com a Decimal, i el mòdul json no els sap convertir</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">isinstance</span>(valor, Decimal):</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="bu">int</span>(valor) <span class="cf">if</span> valor <span class="op">%</span> <span class="dv">1</span> <span class="op">==</span> <span class="dv">0</span> <span class="cf">else</span> <span class="bu">float</span>(valor)</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">TypeError</span>(<span class="ss">f"No es pot convertir a JSON: </span><span class="sc">{</span><span class="bu">type</span>(valor)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> resposta(status, cos):</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>        <span class="st">"statusCode"</span>: status,</span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>        <span class="st">"headers"</span>: {<span class="st">"content-type"</span>: <span class="st">"application/json; charset=utf-8"</span>},</span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>        <span class="st">"body"</span>: json.dumps(cos, default<span class="op">=</span>a_json, ensure_ascii<span class="op">=</span><span class="va">False</span>),</span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> lambda_handler(event, context):</span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(json.dumps({<span class="st">"routeKey"</span>: event.get(<span class="st">"routeKey"</span>), <span class="st">"path"</span>: event.get(<span class="st">"rawPath"</span>)}))</span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> event.get(<span class="st">"routeKey"</span>) <span class="op">==</span> <span class="st">"GET /ports"</span>:</span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a>        items <span class="op">=</span> taula.scan()[<span class="st">"Items"</span>]</span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a>        items.sort(key<span class="op">=</span><span class="kw">lambda</span> p: p[<span class="st">"port"</span>])</span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> resposta(<span class="dv">200</span>, items)</span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> event.get(<span class="st">"routeKey"</span>) <span class="op">==</span> <span class="st">"GET /ports/</span><span class="sc">{port}</span><span class="st">"</span>:</span>
+<span id="cb9-36"><a href="#cb9-36" aria-hidden="true" tabindex="-1"></a>        text <span class="op">=</span> event[<span class="st">"pathParameters"</span>][<span class="st">"port"</span>]</span>
+<span id="cb9-37"><a href="#cb9-37" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> text.isdigit() <span class="kw">or</span> <span class="bu">int</span>(text) <span class="op">&gt;</span> <span class="dv">65535</span>:</span>
+<span id="cb9-38"><a href="#cb9-38" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> resposta(<span class="dv">400</span>, {<span class="st">"error"</span>: <span class="st">"El port ha de ser un enter entre 0 i 65535"</span>})</span>
+<span id="cb9-39"><a href="#cb9-39" aria-hidden="true" tabindex="-1"></a>        port <span class="op">=</span> <span class="bu">int</span>(text)</span>
+<span id="cb9-40"><a href="#cb9-40" aria-hidden="true" tabindex="-1"></a>        item <span class="op">=</span> taula.get_item(Key<span class="op">=</span>{<span class="st">"port"</span>: port}).get(<span class="st">"Item"</span>)</span>
+<span id="cb9-41"><a href="#cb9-41" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> item <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb9-42"><a href="#cb9-42" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> resposta(<span class="dv">404</span>, {<span class="st">"error"</span>: <span class="ss">f"Port </span><span class="sc">{</span>port<span class="sc">}</span><span class="ss"> no trobat"</span>})</span>
+<span id="cb9-43"><a href="#cb9-43" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> resposta(<span class="dv">200</span>, item)</span>
+<span id="cb9-44"><a href="#cb9-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-45"><a href="#cb9-45" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> resposta(<span class="dv">404</span>, {<span class="st">"error"</span>: <span class="st">"Ruta desconeguda"</span>})</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p>No cal instal·lar res: el runtime de Python de Lambda ja inclou <strong>boto3</strong>. El codi en fa servir tres coses:</p>
+<ul>
+<li><code>boto3.resource("dynamodb").Table(nom)</code>: l’objecte de la taula, que es crea <strong>una sola vegada</strong> fora del <code>handler</code>.</li>
+<li><code>taula.scan()</code> i <code>taula.get_item(Key=...)</code>: les operacions <code>Scan</code> i <code>GetItem</code> de l’API. Retornen un diccionari amb <code>Items</code> o <code>Item</code>.</li>
+<li>Cap credencial: boto3 agafa sola les del <strong>rol d’execució</strong> de la funció.</li>
+</ul>
+<p>Els números arriben com a <code>Decimal</code>, i el mòdul <code>json</code> no els sap convertir: per això hi ha la funció <code>a_json</code>.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Nota</span>On mirar què fa cada funció de boto3
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A la <a href="https://docs.aws.amazon.com/boto3/latest/">documentació de boto3</a>, a <strong>API reference → Available services → DynamoDB</strong>, hi ha cada operació amb els seus paràmetres i un exemple de resposta. Quan la IA us generi codi amb boto3 (pràctica 2), és el lloc per comprovar que els paràmetres existeixen.</p>
+</div>
+</div>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Alerta</span>Primer la variable d’entorn
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>El codi llegeix <code>TABLE_NAME</code> quan es carrega. Si proveu la funció abans de fer el pas següent, fallarà amb un <code>KeyError: 'TABLE_NAME'</code>.</p>
+</div>
+</div>
+</section>
+<section id="configuració" class="level3">
+<h3 class="anchored" data-anchor-id="configuració">Configuració</h3>
+<p>A <strong>Configuration</strong>:</p>
+<ul>
+<li><strong>Environment variables → Edit → Add environment variable</strong>: clau <code>TABLE_NAME</code>, valor <code>ports</code>.</li>
+<li><strong>General configuration → Edit</strong>: <strong>Memory</strong> 256 MB i <strong>Timeout</strong> 5 s.</li>
+</ul>
+</section>
+<section id="provar-la-sense-api" class="level3">
+<h3 class="anchored" data-anchor-id="provar-la-sense-api">Provar-la sense API</h3>
+<p>A la pestanya <strong>Test</strong>, creeu un esdeveniment nou anomenat <code>port22</code> amb aquest JSON i feu <strong>Test</strong>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"routeKey"</span><span class="fu">:</span> <span class="st">"GET /ports/{port}"</span><span class="fu">,</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"rawPath"</span><span class="fu">:</span> <span class="st">"/ports/22"</span><span class="fu">,</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"pathParameters"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"port"</span><span class="fu">:</span> <span class="st">"22"</span> <span class="fu">}</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"statusCode"</span><span class="fu">:</span> <span class="dv">200</span><span class="fu">,</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"headers"</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">"content-type"</span><span class="fu">:</span> <span class="st">"application/json; charset=utf-8"</span> <span class="fu">},</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"body"</span><span class="fu">:</span> <span class="st">"{</span><span class="ch">\"</span><span class="st">protocol</span><span class="ch">\"</span><span class="st">: </span><span class="ch">\"</span><span class="st">tcp</span><span class="ch">\"</span><span class="st">, </span><span class="ch">\"</span><span class="st">xifrat</span><span class="ch">\"</span><span class="st">: true, </span><span class="ch">\"</span><span class="st">servei</span><span class="ch">\"</span><span class="st">: </span><span class="ch">\"</span><span class="st">ssh</span><span class="ch">\"</span><span class="st">, </span><span class="ch">\"</span><span class="st">port</span><span class="ch">\"</span><span class="st">: 22, </span><span class="ch">\"</span><span class="st">descripcio</span><span class="ch">\"</span><span class="st">: </span><span class="ch">\"</span><span class="st">Shell segura (SSH, SCP, SFTP)</span><span class="ch">\"</span><span class="st">}"</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Creeu-ne un altre amb <code>"routeKey": "GET /ports"</code> i proveu-lo també. Executeu cada test <strong>dues vegades</strong> i mireu el <strong>Log output</strong> de cada execució.</p>
+<p><strong>Pregunta ✏️.</strong> A la línia <code>REPORT</code> del log, la primera execució té un camp <code>Init Duration</code> que la segona no té. Què és? Per què el client de DynamoDB es crea <strong>fora</strong> del <code>handler</code>?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-11-contents" aria-controls="callout-11" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-11" class="callout-11-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><code>Init Duration</code> és el <strong>cold start</strong>: el temps que Lambda ha trigat a crear un entorn d’execució nou (baixar el codi, arrencar Python i executar el codi de fora del <code>handler</code>, que inclou importar <code>boto3</code>). Les invocacions següents reutilitzen l’entorn (<em>warm start</em>) i no el paguen. Per això l’objecte <code>taula</code> de boto3, que obre connexions, es crea a fora: es crea <strong>una sola vegada per entorn</strong> i les invocacions següents el reutilitzen.</p>
+</div>
+</div>
+</div>
+<p><strong>Pregunta ✏️.</strong> El codi no conté cap clau d’accés. Com és que pot llegir DynamoDB? Què passaria si <code>LabRole</code> no tingués permís <code>dynamodb:Scan</code>?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-12-contents" aria-controls="callout-12" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-12" class="callout-12-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>La funció s’executa amb el <strong>rol d’execució</strong> <code>LabRole</code>. Lambda l’assumeix i posa credencials temporals a l’entorn (variables <code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code> i <code>AWS_SESSION_TOKEN</code>), que boto3 llegeix automàticament. Sense el permís, la crida fallaria amb un <code>AccessDeniedException</code> i la funció retornaria un error 500 (la Lambda llança l’excepció).</p>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="lapi-amb-api-gateway" class="level2">
+<h2 class="anchored" data-anchor-id="lapi-amb-api-gateway">3. L’API amb API Gateway</h2>
+<section id="crear-lapi-http" class="level3">
+<h3 class="anchored" data-anchor-id="crear-lapi-http">Crear l’API HTTP</h3>
+<ol type="1">
+<li>Cerqueu <strong>API Gateway</strong> → <strong>Create API</strong> → a <strong>HTTP API</strong>, feu <strong>Build</strong>.</li>
+<li><strong>Integrations → Add integration → Lambda</strong>: regió <code>us-east-1</code>, funció <code>ports-api</code>. <strong>API name</strong>: <code>ports-api</code>. <strong>Next</strong>.</li>
+<li><strong>Configure routes</strong>: canvieu la ruta que surt per <strong><code>GET</code></strong> <code>/ports</code> → <code>ports-api</code>. Feu <strong>Add route</strong> i afegiu <strong><code>GET</code></strong> <code>/ports/{port}</code> → <code>ports-api</code>. <strong>Next</strong>.</li>
+<li><strong>Define stages</strong>: deixeu <code>$default</code> amb <strong>Auto-deploy</strong> activat. <strong>Next → Create</strong>.</li>
+<li>Copieu l’<strong>Invoke URL</strong> (acaba en <code>.execute-api.us-east-1.amazonaws.com</code>).</li>
+</ol>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Nota</span>El permís que ha creat la consola
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Perquè API Gateway pugui invocar la Lambda, cal una <strong>política de recurs</strong> a la funció. La consola l’ha afegida per vosaltres: la veureu a <strong>Lambda → ports-api → Configuration → Permissions → Resource-based policy statements</strong>. A CloudFormation l’haureu d’escriure vosaltres (<code>AWS::Lambda::Permission</code>).</p>
+</div>
+</div>
+</section>
+<section id="provar-la" class="level3">
+<h3 class="anchored" data-anchor-id="provar-la">Provar-la</h3>
+<p>A CloudShell (o al terminal del vostre ordinador):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Enganxeu la vostra Invoke URL, sense la barra final:</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="va">API</span><span class="op">=</span><span class="st">"https://&lt;id&gt;.execute-api.us-east-1.amazonaws.com"</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="va">$API</span>/ports <span class="kw">|</span> <span class="ex">jq</span> <span class="st">'.[] | "\(.port)\t\(.servei)"'</span> <span class="at">-r</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="va">$API</span>/ports/443 <span class="kw">|</span> <span class="ex">jq</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-si</span> <span class="va">$API</span>/ports/99999</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-si</span> <span class="va">$API</span>/ports/abc</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-si</span> <span class="va">$API</span>/no-existeix</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">20</span>      ftp-data</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="ex">21</span>      ftp</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="ex">22</span>      ssh</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="ex">...</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="ex">8080</span>    http-alt</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Pregunta ✏️.</strong> Les tres darreres peticions retornen errors. Qui ha generat cada resposta, la vostra Lambda o API Gateway? Com ho podeu saber?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-14-contents" aria-controls="callout-14" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-14" class="callout-14-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ul>
+<li><code>/ports/99999</code> → <strong>400</strong> de la Lambda (<code>El port ha de ser un enter...</code>): la ruta existeix i el codi valida l’interval.</li>
+<li><code>/ports/abc</code> → <strong>400</strong> de la Lambda: la ruta <code>/ports/{port}</code> accepta qualsevol text i és el codi qui ho rebutja.</li>
+<li><code>/no-existeix</code> → <strong>404</strong> <code>{"message":"Not Found"}</code> d’<strong>API Gateway</strong>: no hi ha cap ruta que hi coincideixi i la Lambda <strong>no s’invoca</strong> (no apareix al log). El format del JSON també és diferent del vostre.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="des-del-navegador-cors" class="level2">
+<h2 class="anchored" data-anchor-id="des-del-navegador-cors">4. Des del navegador: CORS</h2>
+<p>Baixeu-vos la pàgina <a href="sources/01/ports.html"><strong>ports.html</strong></a> al vostre ordinador, obriu-la amb el navegador, enganxeu-hi la URL de l’API i feu <strong>Carrega</strong>. Fallarà. Obriu les eines de desenvolupament (F12) → <strong>Console</strong>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Access</span> to fetch at <span class="st">'…/ports'</span> from origin <span class="st">'null'</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="ex">has</span> been blocked by CORS policy: No <span class="st">'Access-Control-Allow-Origin'</span> header is present...</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p>El navegador protegeix l’usuari: una pàgina d’un <strong>origen</strong> (esquema + host + port) no pot llegir respostes d’un altre origen si el servidor no ho autoritza amb capçaleres <strong>CORS</strong>. <code>curl</code> no és un navegador i no aplica aquesta regla.</p>
+<p>A <strong>API Gateway → ports-api → CORS → Configure</strong>:</p>
+<ul>
+<li><strong>Access-Control-Allow-Origin</strong>: <code>*</code> (feu <strong>Add</strong>).</li>
+<li><strong>Access-Control-Allow-Methods</strong>: <code>GET</code>.</li>
+<li><strong>Save</strong>.</li>
+</ul>
+<p>Torneu a fer <strong>Carrega</strong>: ara surt la taula.</p>
+<p><strong>Pregunta ✏️.</strong> Aquí hem posat <code>*</code> perquè l’API és pública i de només lectura. A la pràctica 2, l’API tindrà dades d’usuaris i rebrà un token. Quin valor hi posaríeu a <code>Access-Control-Allow-Origin</code> i per què?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-15-contents" aria-controls="callout-15" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-15" class="callout-15-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>L’origen exacte del vostre frontend, per exemple <code>https://d1234abcd.cloudfront.net</code> (i <code>http://localhost:5173</code> mentre desenvolupeu). Així, només la vostra web pot fer servir l’API des d’un navegador. CORS <strong>no</strong> és un mecanisme d’autenticació (un <code>curl</code> el salta), però evita que una altra web aprofiti la sessió de l’usuari per cridar la vostra API.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="observar-la-logs-i-mètriques" class="level2">
+<h2 class="anchored" data-anchor-id="observar-la-logs-i-mètriques">5. Observar-la: logs i mètriques</h2>
+<p>Cada <code>console.log</code> de la Lambda va a <strong>CloudWatch Logs</strong>, al grup <code>/aws/lambda/ports-api</code>. Des de CloudShell podeu seguir-los en directe. Obriu <strong>una segona pestanya</strong> de CloudShell (<strong>Actions → New tab</strong>):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> logs tail /aws/lambda/ports-api <span class="at">--follow</span> <span class="at">--format</span> short</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A la primera pestanya, genereu trànsit:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i <span class="kw">in</span> <span class="va">$(</span><span class="fu">seq</span> 1 30<span class="va">)</span><span class="kw">;</span> <span class="cf">do</span> <span class="ex">curl</span> <span class="at">-s</span> <span class="at">-o</span> /dev/null <span class="at">-w</span> <span class="st">"%{http_code} "</span> <span class="va">$API</span>/ports/22<span class="kw">;</span> <span class="cf">done</span><span class="kw">;</span> <span class="bu">echo</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Després, a <strong>Lambda → ports-api → Monitor</strong>, mireu les gràfiques d’<strong>Invocations</strong>, <strong>Duration</strong> i <strong>Error count and success rate</strong> (poden trigar un parell de minuts a aparèixer).</p>
+<p><strong>Pregunta ✏️.</strong> Quantes línies <code>INIT_START</code> veieu per a 30 peticions seguides? Què us diu això de com Lambda reutilitza els entorns d’execució?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-16-contents" aria-controls="callout-16" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-16" class="callout-16-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Normalment <strong>una o molt poques</strong>: com que les peticions arriben una darrere l’altra, Lambda reutilitza el mateix entorn calent. Si les enviéssiu <strong>en paral·lel</strong>, Lambda crearia més entorns (un per petició concurrent) i veuríeu més <em>cold starts</em>. L’escalat de Lambda és <strong>per concurrència</strong>.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="protegir-la-límits-de-peticions" class="level2">
+<h2 class="anchored" data-anchor-id="protegir-la-límits-de-peticions">6. Protegir-la: límits de peticions</h2>
+<p>Una API pública pot rebre molt més trànsit del previst (o un atac). API Gateway pot limitar-lo abans que arribi a la Lambda i a la factura.</p>
+<p>A <strong>API Gateway → ports-api → Protect → Throttling</strong>, editeu la configuració del stage <code>$default</code>: <strong>Rate limit</strong> <code>5</code> peticions/segon i <strong>Burst limit</strong> <code>10</code>. Deseu.</p>
+<p>Ara llanceu 200 peticions, 20 en paral·lel, i compteu els codis de resposta:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">seq</span> 200 <span class="kw">|</span> <span class="fu">xargs</span> <span class="at">-P</span> 20 <span class="at">-I{}</span> curl <span class="at">-s</span> <span class="at">-o</span> /dev/null <span class="at">-w</span> <span class="st">"%{http_code}\n"</span> <span class="va">$API</span>/ports/22 <span class="kw">|</span> <span class="fu">sort</span> <span class="kw">|</span> <span class="fu">uniq</span> <span class="at">-c</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>     <span class="ex">57</span> 200</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    <span class="ex">143</span> 429</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Pregunta ✏️.</strong> Què vol dir el codi <code>429</code>? La Lambda s’ha executat per a aquestes peticions? Hi ha alguna diferència de cost?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-17-contents" aria-controls="callout-17" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-17" class="callout-17-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><code>429 Too Many Requests</code>: API Gateway ha rebutjat la petició perquè superava el límit. La Lambda <strong>no s’ha invocat</strong> per a aquestes peticions (no surten al log), de manera que no consumeixen ni invocacions de Lambda ni lectures de DynamoDB. És la primera línia de defensa davant d’un abús.</p>
+</div>
+</div>
+</div>
+<p>Quan acabeu, torneu a posar uns límits raonables (per exemple 50 i 100) o deixeu-ho així, ja que esborrareu l’API al final.</p>
+</section>
+<section id="el-mateix-ara-com-a-codi" class="level2">
+<h2 class="anchored" data-anchor-id="el-mateix-ara-com-a-codi">7. El mateix, ara com a codi</h2>
+<p>Fins ara ho heu fet tot amb clics. Ara creareu una <strong>segona còpia</strong> de tota l’API amb una sola ordre, a partir d’una plantilla de <strong>CloudFormation</strong>. És exactament el que fareu a la pràctica 2, però a gran escala.</p>
+<p>Baixeu la plantilla <a href="sources/01/ports-api.yaml"><strong>ports-api.yaml</strong></a> a CloudShell i mireu-la:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="va">SITE</span><span class="op">=</span>https://igualada.amsa.udl.cat</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="va">BASE</span><span class="op">=</span><span class="va">$SITE</span>/modules/unit-06/pralabs/sources</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-sSfO</span> <span class="va">$BASE</span>/01/ports-api.yaml</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="fu">less</span> ports-api.yaml        <span class="co"># q per sortir</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Fixeu-vos en:</p>
+<ul>
+<li><strong><code>Parameters</code></strong>: el valor que canvia d’un compte a l’altre (<code>LabRoleArn</code>).</li>
+<li><strong><code>Resources</code></strong>: la taula, la funció (amb el codi incrustat a <code>ZipFile</code>), l’API, la integració, les dues rutes, el stage i el <strong>permís</strong> perquè API Gateway invoqui la Lambda.</li>
+<li>Les referències <strong><code>!Ref</code></strong>, <strong><code>!GetAtt</code></strong> i <strong><code>!Sub</code></strong>: CloudFormation en dedueix l’ordre de creació.</li>
+<li><strong><code>Outputs</code></strong>: la URL de l’API i el nom de la taula, per no haver-los de buscar.</li>
+</ul>
+<p>Valideu-la i desplegueu-la:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> cloudformation validate-template <span class="at">--template-body</span> file://ports-api.yaml <span class="op">&gt;</span> /dev/null <span class="kw">&amp;&amp;</span> <span class="bu">echo</span> <span class="st">"Plantilla vàlida"</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="va">ROL</span><span class="op">=</span>arn:aws:iam::<span class="va">${ACCOUNT_ID}</span>:role/LabRole</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> cloudformation deploy <span class="dt">\</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--template-file</span> ports-api.yaml <span class="dt">\</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--stack-name</span> ports-cfn <span class="dt">\</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">--parameter-overrides</span> LabRoleArn=<span class="va">$ROL</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Waiting</span> for changeset to be created..</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="ex">Waiting</span> for stack create/update to complete</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="ex">Successfully</span> created/updated stack <span class="at">-</span> ports-cfn</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Mentre es crea, aneu a <strong>CloudFormation → Stacks → ports-cfn → Events</strong> i mireu en quin ordre es creen els recursos.</p>
+<p>Llegiu les sortides, carregueu les dades a la taula nova (el fitxer de dades porta el nom de la taula, cal canviar-lo) i proveu-la:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">out()</span> <span class="kw">{</span> <span class="ex">aws</span> cloudformation describe-stacks <span class="at">--stack-name</span> ports-cfn <span class="dt">\</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>          <span class="at">--query</span> <span class="st">"Stacks[0].Outputs[?OutputKey == '</span><span class="va">$1</span><span class="st">'].OutputValue"</span> <span class="at">--output</span> text<span class="kw">;</span> <span class="kw">}</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="va">API2</span><span class="op">=</span><span class="va">$(</span><span class="ex">out</span> ApiUrl<span class="va">)</span><span class="kw">;</span> <span class="va">TAULA2</span><span class="op">=</span><span class="va">$(</span><span class="ex">out</span> TableName<span class="va">)</span><span class="kw">;</span> <span class="bu">echo</span> <span class="st">"</span><span class="va">$API2</span><span class="st"> </span><span class="va">$TAULA2</span><span class="st">"</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="fu">sed</span> <span class="st">"s/</span><span class="dt">\"</span><span class="st">ports</span><span class="dt">\"</span><span class="st">:/</span><span class="dt">\"</span><span class="va">$TAULA2</span><span class="dt">\"</span><span class="st">:/"</span> ports.json <span class="op">&gt;</span> ports-cfn.json</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> dynamodb batch-write-item <span class="at">--request-items</span> file://ports-cfn.json</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-s</span> <span class="va">$API2</span>/ports/3389 <span class="kw">|</span> <span class="ex">jq</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Pregunta ✏️.</strong> Quants recursos ha creat la pila (pestanya <strong>Resources</strong>)? Quants passos de consola us hauria costat crear 10 còpies d’aquesta API (per exemple, una per a cada grup de pràctiques)? I amb la plantilla?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-18-contents" aria-controls="callout-18" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-18" class="callout-18-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>La pila crea <strong>8 recursos</strong>: taula, funció, API, integració, dues rutes, stage i permís. A mà, cada còpia són desenes de clics i és fàcil equivocar-se (oblidar el permís, posar una altra variable d’entorn…). Amb la plantilla, cada còpia és <strong>una ordre</strong> amb un <code>--stack-name</code> diferent, i totes són idèntiques. A més, la plantilla es pot guardar a Git, revisar i versionar.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Nota</span>ZipFile només per a funcions petites
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Incrustar el codi a la plantilla (<code>ZipFile</code>) és pràctic per a exemples curts sense dependències. A la pràctica 2, el codi tindrà dependències (<code>pg8000</code>, per parlar amb PostgreSQL) i l’empaquetarà la pipeline amb <code>pip</code> i <code>aws cloudformation package</code>.</p>
+</div>
+</div>
+</section>
+<section id="repte-opcional-filtrar-per-protocol" class="level2">
+<h2 class="anchored" data-anchor-id="repte-opcional-filtrar-per-protocol">Repte (opcional): filtrar per protocol</h2>
+<p>Feu que <code>GET /ports</code> accepti un paràmetre opcional <code>?protocol=</code> i retorni només els ports d’aquell protocol (<code>tcp</code>, <code>udp</code> o <code>tcp/udp</code>). No cal tocar API Gateway: la ruta és la mateixa.</p>
+<ol type="1">
+<li><p>Al codi, llegiu el paràmetre amb <code>(event.get("queryStringParameters") or {}).get("protocol")</code>.</p></li>
+<li><p>Si hi és, feu el <code>scan</code> amb un filtre:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> boto3.dynamodb.conditions <span class="im">import</span> Attr</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>filtre <span class="op">=</span> Attr(<span class="st">"protocol"</span>).eq(protocol)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>items <span class="op">=</span> taula.scan(FilterExpression<span class="op">=</span>filtre)[<span class="st">"Items"</span>]</span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div></li>
+<li><p>Proveu-ho amb <code>curl -s "$API/ports?protocol=udp" | jq</code> i <code>curl -s "$API/ports?protocol=tcp%2Fudp" | jq</code> (la <code>/</code> va codificada com a <code>%2F</code>).</p></li>
+</ol>
+<p><strong>Pregunta ✏️.</strong> Amb un <code>Scan</code> i un filtre, quants ítems llegeix DynamoDB (i us cobra): els que retorna o tots? Com ho resoldríeu si la taula tingués un milió d’ítems?</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-20-contents" aria-controls="callout-20" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Resposta
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-20" class="callout-20-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Un <code>Scan</code> <strong>llegeix tota la taula</strong> i el filtre s’aplica després: pagueu les lectures de tots els ítems, encara que en retorni tres. (<code>Attr</code> també us estalvia un problema: DynamoDB té centenars de paraules reservades, com <code>status</code>, <code>name</code> o <code>data</code>, i boto3 hi posa àlies automàticament.) Amb un milió d’ítems caldria un <strong>índex secundari global</strong> (GSI) amb <code>protocol</code> com a clau de partició i fer un <code>Query</code> sobre l’índex. A DynamoDB es dissenya la taula <strong>a partir de les consultes</strong> que s’han de fer.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="neteja" class="level2">
+<h2 class="anchored" data-anchor-id="neteja">Neteja</h2>
+<p>Esborreu-ho tot per no consumir pressupost. Primer, la pila (esborra els seus 8 recursos de cop):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> cloudformation delete-stack <span class="at">--stack-name</span> ports-cfn</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> cloudformation wait stack-delete-complete <span class="at">--stack-name</span> ports-cfn <span class="kw">&amp;&amp;</span> <span class="bu">echo</span> <span class="st">"Pila esborrada"</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Després, el que heu creat a mà (o feu-ho des de la consola):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb25"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="va">API_ID</span><span class="op">=</span><span class="va">$(</span><span class="ex">aws</span> apigatewayv2 get-apis <span class="at">--query</span> <span class="st">"Items[?Name=='ports-api'].ApiId"</span> <span class="at">--output</span> text<span class="va">)</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> apigatewayv2 delete-api <span class="at">--api-id</span> <span class="st">"</span><span class="va">$API_ID</span><span class="st">"</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> lambda delete-function <span class="at">--function-name</span> ports-api</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> dynamodb delete-table <span class="at">--table-name</span> ports <span class="op">&gt;</span> /dev/null</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> logs delete-log-group <span class="at">--log-group-name</span> /aws/lambda/ports-api</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a><span class="ex">aws</span> logs delete-log-group <span class="at">--log-group-name</span> /aws/lambda/ports-cfn-api <span class="dv">2</span><span class="op">&gt;</span>/dev/null <span class="kw">||</span> <span class="fu">true</span></span></code></pre></div><button title="Copia al porta-retalls" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Consell</span>Fixeu-vos-hi
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Per esborrar el que heu fet <strong>amb la plantilla</strong> n’hi ha prou amb una ordre. Per al que heu fet <strong>a mà</strong>, heu de recordar cada peça. Aquesta és una de les raons per les quals a la pràctica 2 <strong>tota</strong> la infraestructura serà codi.</p>
+</div>
+</div>
+<div class="lliurament udl-component udl-lliurament">
+<div class="udl-component-title"><svg class="udl-icon" aria-hidden="true"><use href="../../../assets/icons.svg#icon-lliurament"></use></svg><span>Lliurament</span></div>
+<p>Una memòria breu (PDF) amb:</p>
+<ul>
+<li>Les respostes a les preguntes ✏️.</li>
+<li>Una captura de <code>ports.html</code> funcionant amb la vostra API.</li>
+<li>La sortida de l’ordre de límits de peticions (pas 6) i la pestanya <strong>Resources</strong> de la pila <code>ports-cfn</code> (pas 7).</li>
+</ul>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Commuta el mode fosc");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Commuta el mode fosc");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiat!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiat!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/igualada\.amsa\.udl\.cat");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Codi desplaçable","output":"Sortida desplaçable"};
+  </script>
+<nav class="page-navigation" aria-label="Pàgina">
+  <div class="nav-page nav-page-previous">
+      <a href="../../../modules/unit-06/theory/01-aws.html" class="pagination-link" aria-label="Computació al núvol amb AWS">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Computació al núvol amb AWS</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../../modules/unit-06/pralabs/02-aws-projecte.html" class="pagination-link" aria-label="Projecte: una aplicació web completa a AWS">
+        <span class="nav-page-text">Projecte: una aplicació web completa a AWS</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

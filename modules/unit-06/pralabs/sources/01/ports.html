@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <title>Ports coneguts · AMSA</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; color: #222; }
+    input { width: 100%; padding: .5rem; font-size: 1rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #ddd; }
+    .error { color: #c0392b; }
+  </style>
+</head>
+<body>
+  <h1>Ports coneguts</h1>
+  <p>URL de l'API (sense la barra final):</p>
+  <input id="api" placeholder="https://xxxxxxxxxx.execute-api.us-east-1.amazonaws.com">
+  <p><button id="carrega">Carrega</button></p>
+  <p id="estat"></p>
+  <table id="taula" hidden>
+    <thead><tr><th>Port</th><th>Servei</th><th>Protocol</th><th>Xifrat</th><th>Descripció</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <script>
+    document.getElementById("carrega").addEventListener("click", async () => {
+      const api = document.getElementById("api").value.trim().replace(/\/$/, "");
+      const estat = document.getElementById("estat");
+      const taula = document.getElementById("taula");
+      estat.textContent = "Carregant...";
+      estat.className = "";
+      try {
+        const resp = await fetch(`${api}/ports`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const ports = await resp.json();
+        const files = ports.map(p =>
+          `<tr><td>${p.port}</td><td>${p.servei}</td><td>${p.protocol}</td>` +
+          `<td>${p.xifrat ? "sí" : "no"}</td><td>${p.descripcio}</td></tr>`);
+        taula.querySelector("tbody").innerHTML = files.join("");
+        taula.hidden = false;
+        estat.textContent = `${ports.length} ports`;
+      } catch (err) {
+        estat.textContent = `No s'ha pogut carregar: ${err.message}. Mireu la consola del navegador (F12).`;
+        estat.className = "error";
+      }
+    });
+  </script>
+</body>
+</html>
